@@ -109,7 +109,7 @@ func New(dataDir, currentVersion string) *Manager {
 		RuntimeDir:      filepath.Join(dataDir, ".calden-runtime"),
 		Repository:      defaultRepository,
 		CurrentVersion:  strings.TrimSpace(currentVersion),
-		HTTPClient:      &http.Client{Timeout: 10 * time.Minute},
+		HTTPClient:      &http.Client{Timeout: 10 * time.Minute, Transport: postQuantumTransport()},
 		Exec:            syscall.Exec,
 	}
 	if v := strings.TrimSpace(os.Getenv("CALDEN_UPDATE_REPOSITORY")); v != "" {
@@ -878,7 +878,7 @@ func (m *Manager) client() *http.Client {
 	if m.HTTPClient != nil {
 		return m.HTTPClient
 	}
-	return &http.Client{Timeout: 10 * time.Minute}
+	return &http.Client{Timeout: 10 * time.Minute, Transport: postQuantumTransport()}
 }
 
 func (m *Manager) readStatus() (Status, error) {
