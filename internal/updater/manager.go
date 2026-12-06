@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"sync"
 	"time"
 )
 
@@ -28,6 +29,7 @@ const defaultRepository = "gigabytegrove/calden"
 var versionPattern = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$`)
 
 type Manager struct {
+	operationMu sync.Mutex
 	DataDir        string
 	StatusFile     string
 	PreferencesFile string
@@ -202,9 +204,14 @@ func (m *Manager) Check(ctx context.Context) (CheckResult, error) {
 }
 
 func (m *Manager) Install(ctx context.Context, version string) (Status, error) {
+	m.operationMu.Lock()
+	defer m.operationMu.Unlock()
 	version = strings.TrimSpace(strings.TrimPrefix(version, "v"))
 	if !versionPattern.MatchString(version) {
 		return Status{}, errors.New("invalid release version")
+	}
+	if compareVersions(version, m.CurrentVersion) <= 0 {
+		return Status{}, errors.New("choose a newer release; use rollback for the previous runtime")
 	}
 	status, err := m.readStatus()
 	if err != nil {
@@ -245,6 +252,8 @@ func (m *Manager) Install(ctx context.Context, version string) (Status, error) {
 }
 
 func (m *Manager) Rollback() (Status, error) {
+	m.operationMu.Lock()
+	defer m.operationMu.Unlock()
 	current, err := m.readStatus()
 	if err != nil {
 		return Status{}, err
@@ -263,6 +272,20 @@ func (m *Manager) Rollback() (Status, error) {
 	if err := json.Unmarshal(body, &previous); err != nil {
 		return Status{}, err
 	}
+	if previous.Kind != "base" && previous.Kind != "runtime" {
+		return Status{}, errors.New("invalid rollback runtime kind")
+	}
+	if previous.Kind == "runtime" {
+		rel, err := filepath.Rel(filepath.Join(m.RuntimeDir, "releases"), previous.Path)
+		if err != nil || !versionPattern.MatchString(rel) || !filepath.IsAbs(previous.Path) || rel != previous.Version {
+			return Status{}, errors.New("invalid rollback runtime path")
+		}
+		if err := verifyRuntime(filepath.Join(previous.Path, "calden"), previous.Version); err != nil {
+			return Status{}, err
+		}
+	} else if err := verifyRuntime("/app/calden", previous.Version); err != nil {
+		return Status{}, err
+	}
 	started := time.Now().UTC()
 	status := Status{
 		Ready: true, State: "restarting", Version: previous.Version,
@@ -275,17 +298,13 @@ func (m *Manager) Rollback() (Status, error) {
 	}
 	go func() {
 		time.Sleep(900 * time.Millisecond)
-		if previous.Kind == "base" {
-			_ = os.Remove(filepath.Join(m.RuntimeDir, "current"))
-			m.execRuntime("/app/calden", "/app/web")
-			return
+		binary, webDir := "/app/calden", "/app/web"
+		next := ""
+		if previous.Kind == "runtime" {
+			next = previous.Path
+			binary, webDir = filepath.Join(next, "calden"), filepath.Join(next, "web")
 		}
-		if previous.Kind == "runtime" && previous.Path != "" {
-			currentLink := filepath.Join(m.RuntimeDir, "current")
-			_ = os.Remove(currentLink)
-			_ = os.Symlink(previous.Path, currentLink)
-			m.execRuntime(filepath.Join(previous.Path, "calden"), filepath.Join(previous.Path, "web"))
-		}
+		m.activateAndExec(next, binary, webDir, previous.Version, started)
 	}()
 	return status, nil
 }
@@ -377,7 +396,16 @@ func (m *Manager) performInstall(version string, release releasePayload, started
 	}
 
 	m.progress("installing", "Installing update", "Activating verified release", 88)
-	_ = os.RemoveAll(target)
+	// A release directory may still be a rollback target. Never remove it
+	// before a verified replacement is ready; use a unique immutable directory.
+	if _, err := os.Lstat(target); err == nil {
+		_ = os.RemoveAll(stage)
+		m.fail(version, started, "A staged release already exists; retaining it for recovery.", errors.New("release directory already exists"))
+		return
+	} else if !errors.Is(err, os.ErrNotExist) {
+		m.fail(version, started, "Could not inspect release directory.", err)
+		return
+	}
 	if err := os.Rename(stage, target); err != nil {
 		m.fail(version, started, "The verified release could not be activated.", err)
 		return
@@ -386,16 +414,9 @@ func (m *Manager) performInstall(version string, release releasePayload, started
 		m.fail(version, started, "The previous runtime could not be preserved for rollback.", err)
 		return
 	}
-	currentLink := filepath.Join(m.RuntimeDir, "current")
-	_ = os.Remove(currentLink)
-	if err := os.Symlink(target, currentLink); err != nil {
-		m.fail(version, started, "The new runtime could not be selected.", err)
-		return
-	}
-
 	m.progress("restarting", "Restarting CalDen", "Restarting into the new runtime", 98)
 	time.Sleep(900 * time.Millisecond)
-	m.execRuntime(filepath.Join(target, "calden"), filepath.Join(target, "web"))
+	m.activateAndExec(target, filepath.Join(target, "calden"), filepath.Join(target, "web"), version, started)
 }
 
 func (m *Manager) rememberPrevious() error {
@@ -413,18 +434,50 @@ func (m *Manager) rememberPrevious() error {
 	return atomicWrite(filepath.Join(m.RuntimeDir, "previous.json"), body, 0600)
 }
 
-func (m *Manager) execRuntime(binary, webDir string) {
+// selectRuntime changes the launcher selection atomically. The previous
+// link is never unlinked before a replacement link is ready.
+func selectRuntime(dir, target string) error {
+	current := filepath.Join(dir, "current")
+	if info, err := os.Lstat(current); err == nil && info.Mode()&os.ModeSymlink == 0 {
+		return errors.New("runtime selection is not a symlink")
+	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if target == "" {
+		if err := os.Remove(current); err != nil && !errors.Is(err, os.ErrNotExist) { return err }
+		return nil
+	}
+	tmp, err := os.MkdirTemp(dir, ".selection-")
+	if err != nil { return err }
+	defer os.RemoveAll(tmp)
+	link := filepath.Join(tmp, "current")
+	if err := os.Symlink(target, link); err != nil { return err }
+	return os.Rename(link, current)
+}
+
+func (m *Manager) activateAndExec(target, binary, webDir, version string, started time.Time) {
+	current := filepath.Join(m.RuntimeDir, "current")
+	old, err := os.Readlink(current)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		m.fail(version, started, "Could not preserve runtime selection.", err)
+		return
+	}
+	if err := selectRuntime(m.RuntimeDir, target); err != nil {
+		m.fail(version, started, "Could not select verified runtime.", err)
+		return
+	}
 	execFn := m.Exec
-	if execFn == nil {
-		execFn = syscall.Exec
-	}
-	env := append([]string{}, os.Environ()...)
-	env = setEnv(env, "CALDEN_WEB_DIR", webDir)
+	if execFn == nil { execFn = syscall.Exec }
+	env := setEnv(append([]string{}, os.Environ()...), "CALDEN_WEB_DIR", webDir)
 	args := append([]string{binary}, os.Args[1:]...)
-	if err := execFn(binary, args, env); err != nil {
-		started := time.Now().UTC()
-		m.fail("", started, "CalDen could not restart into the selected runtime.", err)
+	err = execFn(binary, args, env)
+	// syscall.Exec never returns on success. Returning is an installation
+	// failure; restore the exact previous launcher selection.
+	if err == nil { err = errors.New("runtime replacement returned unexpectedly") }
+	if restoreErr := selectRuntime(m.RuntimeDir, old); restoreErr != nil {
+		err = errors.Join(err, fmt.Errorf("could not restore runtime selection: %w", restoreErr))
 	}
+	m.fail(version, started, "CalDen could not restart; previous runtime selection recovery attempted.", err)
 }
 
 func (m *Manager) createDatabaseBackup(targetVersion string) (string, error) {
@@ -807,15 +860,13 @@ func verifyChecksum(path, content, expectedName string) error {
 	var expected string
 	for _, line := range strings.Split(content, "\n") {
 		fields := strings.Fields(line)
-		if len(fields) < 2 {
+		if len(fields) != 2 || strings.TrimPrefix(fields[1], "*") != expectedName {
 			continue
 		}
-		if filepath.Base(strings.TrimPrefix(fields[len(fields)-1], "*")) == expectedName {
-			expected = strings.ToLower(fields[0])
-			break
-		}
+		if expected != "" { return errors.New("duplicate release checksum") }
+		expected = strings.ToLower(fields[0])
 	}
-	if len(expected) != 64 {
+	if decoded, err := hex.DecodeString(expected); err != nil || len(decoded) != sha256.Size {
 		return errors.New("SHA256SUMS does not contain the release bundle")
 	}
 	file, err := os.Open(path)
@@ -847,6 +898,8 @@ func extractBundle(path, destination string) error {
 	defer gz.Close()
 	tr := tar.NewReader(gz)
 	root := filepath.Clean(destination) + string(os.PathSeparator)
+	seen := make(map[string]bool)
+	var total int64
 	for {
 		header, err := tr.Next()
 		if errors.Is(err, io.EOF) {
@@ -855,8 +908,14 @@ func extractBundle(path, destination string) error {
 		if err != nil {
 			return err
 		}
+		if filepath.IsAbs(header.Name) || header.Size < 0 || header.Size > 512<<20 || total > (1<<30)-header.Size || len(seen) >= 20000 {
+			return errors.New("release archive exceeds safe bounds or contains an absolute path")
+		}
+		total += header.Size
 		target := filepath.Join(destination, header.Name)
 		clean := filepath.Clean(target)
+		if seen[clean] { return errors.New("duplicate release archive path") }
+		seen[clean] = true
 		if !strings.HasPrefix(clean+string(os.PathSeparator), root) {
 			return fmt.Errorf("release contains invalid path %q", header.Name)
 		}
@@ -869,7 +928,7 @@ func extractBundle(path, destination string) error {
 			if err := os.MkdirAll(filepath.Dir(clean), 0755); err != nil {
 				return err
 			}
-			out, err := os.OpenFile(clean, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, os.FileMode(header.Mode)&0777)
+			out, err := os.OpenFile(clean, os.O_CREATE|os.O_EXCL|os.O_WRONLY, os.FileMode(header.Mode)&0777)
 			if err != nil {
 				return err
 			}
@@ -889,11 +948,17 @@ func extractBundle(path, destination string) error {
 }
 
 func verifyRuntime(binary, version string) error {
-	output, err := exec.Command(binary, "version").CombinedOutput()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	output, err := exec.CommandContext(ctx, binary, "version").CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("runtime verification failed: %w: %s", err, strings.TrimSpace(string(output)))
 	}
-	if !strings.Contains(string(output), "Version: "+version) {
+	matched := false
+	for _, line := range strings.Split(string(output), "\n") {
+		if strings.TrimSpace(line) == "Version: "+version { matched = true }
+	}
+	if !matched {
 		return fmt.Errorf("runtime reported an unexpected version: %s", strings.TrimSpace(string(output)))
 	}
 	return nil
@@ -976,10 +1041,15 @@ func (m *Manager) fail(version string, started time.Time, message string, err er
 
 func (m *Manager) finalizeRestart() {
 	status, err := m.readStatus()
-	if err != nil || status.State != "restarting" {
+	if err != nil || !activeState(status.State) {
 		return
 	}
-	if status.Version != "" && compareVersions(m.CurrentVersion, status.Version) < 0 {
+	// New runs once when a server starts. A pre-restart operation cannot
+	// have survived process replacement. Require exact version on restart,
+	// including rollback to an older version.
+	if status.State != "restarting" || status.Version == "" ||
+		strings.TrimPrefix(m.CurrentVersion, "v") != strings.TrimPrefix(status.Version, "v") {
+		m.fail(status.Version, time.Now().UTC(), "Previous update was interrupted; verify the running version and retry.", errors.New("interrupted update or unexpected running version"))
 		return
 	}
 	finished := time.Now().UTC()

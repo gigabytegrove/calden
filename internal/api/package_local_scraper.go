@@ -73,10 +73,10 @@ func parseLocalScraperJSON(raw []byte,number string)(localResult,error){
  // The source may provide a corrected/canonical number during an official
  // handoff. Its primary delivery number, however, must never silently
  // update a different household shipment.
- if reported:=normalizePackageTrackingNumber(response.Result.DeliveryTrackingNumber);reported!=""&&reported!=number{
-  if canonical:=normalizePackageTrackingNumber(response.Result.CanonicalTrackingNumber);canonical!=number{
-   return response,errors.New("Carrier response describes a different tracking number")
-  }
+ reported:=normalizePackageTrackingNumber(response.Result.DeliveryTrackingNumber)
+ canonical:=normalizePackageTrackingNumber(response.Result.CanonicalTrackingNumber)
+ if (reported!=""||canonical!="")&&reported!=number&&canonical!=number{
+  return response,errors.New("Carrier response describes a different tracking number")
  }
  return response,nil
 }

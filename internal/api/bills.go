@@ -370,7 +370,7 @@ func parseBillDate(value string, required bool) (*time.Time, error) {
 }
 
 func validateBillPaymentInput(amount float64, paidOn string, clearedOn string) (*time.Time, *time.Time, error) {
-	if math.IsNaN(amount) || math.IsInf(amount, 0) || amount <= 0 || amount > 9999999999.99 {
+	if math.IsNaN(amount) || math.IsInf(amount, 0) || amount < 0.01 || amount > 9999999999.99 {
 		return nil, nil, errors.New("Enter the amount paid")
 	}
 	paid, err := parseBillDate(paidOn, true)
