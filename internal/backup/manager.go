@@ -269,7 +269,7 @@ func ExtractRestore(path, work string) (Manifest, error) {
 		if err != nil { return Manifest{}, err }
 		name := filepath.ToSlash(filepath.Clean(header.Name))
 		if filepath.IsAbs(header.Name) || name == ".." || strings.HasPrefix(name, "../") ||
-			strings.ContainsAny(header.Name, "\\r\\n") ||
+			strings.ContainsAny(header.Name, "\r\n") ||
 			header.Size < 0 || total > (8<<30)-header.Size || len(seen) >= 100000 || seen[name] {
 			return Manifest{}, fmt.Errorf("backup contains an unsafe, duplicate or oversized entry %q", header.Name)
 		}
@@ -316,8 +316,11 @@ func ExtractRestore(path, work string) (Manifest, error) {
 	}
 	// Consume the remainder to validate gzip checksum/trailer. Reject appended
 	// non-padding archive data instead of silently accepting a second archive.
-	tail, err := io.Copy(io.Discard, io.LimitReader(gz, 1<<20))
-	if err != nil || tail >= 1<<20 { return Manifest{}, errors.New("invalid backup gzip trailer") }
+	tail, err := io.ReadAll(io.LimitReader(gz, (1<<20)+1))
+	if err != nil || len(tail) > 1<<20 { return Manifest{}, errors.New("invalid backup gzip trailer") }
+	for _, value := range tail {
+		if value != 0 { return Manifest{}, errors.New("unexpected appended backup content") }
+	}
 	if !foundManifest || manifest.Product != Product || manifest.FormatVersion != FormatVersion {
 		return Manifest{}, errors.New("file is not a supported CalDen backup")
 	}
