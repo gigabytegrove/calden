@@ -6,8 +6,38 @@ on:
 permissions:
   contents: write
   packages: write
+  actions: write
+concurrency:
+  group: calden-production-1.5.2
+  cancel-in-progress: true
 jobs:
+  supersede:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Cancel only the superseded unpublished candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          old=47715532569
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$old" --jq .head_sha)" = 38139e579aba6739125afacda23d6ac6cad740a7
+          state="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$old" --jq .status)"
+          if [[ "$state" != completed ]]; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/actions/runs/$old/cancel"
+          fi
+          for i in $(seq 1 60); do
+            state="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$old" --jq .status)"
+            [[ "$state" != completed ]] || break
+            sleep 3
+          done
+          test "$state" = completed
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          if [[ "$latest" != v1.5.1 ]]; then
+            test "$latest" = v1.5.2
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v1.5.2" --jq .sha)" = "$GITHUB_SHA"
+          fi
   qualify:
+    needs: supersede
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     services:
@@ -144,6 +174,7 @@ jobs:
           (cd images && sha256sum -c SHA256SUMS)
           image=ghcr.io/gigabytegrove/calden
           tag=v1.5.2
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/release/1.5.2-production" --jq .commit.sha)" = "$GITHUB_SHA"
           latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
           test "$latest" = v1.5.1 || test "$latest" = "$tag"
           for arch in amd64 arm64; do

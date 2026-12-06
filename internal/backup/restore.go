@@ -66,7 +66,7 @@ func (m *Manager) result(status,safety string)error{
 }
 func validRestoreJournal(j restoreJournal)bool{
  if !restoreTokenPattern.MatchString(j.Token)||(j.Pending!=PendingRestoreName&&j.Pending!=LegacyPendingRestoreName)||
-  j.Safety!=filepath.Base(j.Safety)||!strings.HasPrefix(j.Safety,"calden-backup-")||!strings.HasSuffix(j.Safety,".tar.gz"){return false}
+  j.Safety!=filepath.Base(j.Safety)||!(strings.HasPrefix(j.Safety,"pre-restore-")||strings.HasPrefix(j.Safety,"calden-backup-"))||!strings.HasSuffix(j.Safety,".tar.gz"){return false}
  seen:=map[string]bool{}
  for _,e:=range j.Entries{
   if seen[e.Name]|| (e.Name!="uploads"&&e.Name!=".jwt-secret"&&e.Name!=".calden-update-preferences.json"){return false}
@@ -196,9 +196,11 @@ func (m *Manager) ApplyPending(ctx context.Context,dsn string)error{
  if err=sql.Sync();err!=nil{sql.Close();return err}
  if err=sql.Close();err!=nil{return err}
  // A complete safety bundle preserves PostgreSQL AND every exported attachment.
- _,safety,err:=m.createBundle(ctx,dsn)
+ safetyPath,safety,err:=m.createBundle(ctx,dsn)
  if err!=nil{return m.result("failed_safety_backup","")}
- j.Safety=safety
+ j.Safety="pre-restore-"+strings.TrimPrefix(safety,"calden-backup-")
+ if err=os.Rename(safetyPath,filepath.Join(m.DataDir,"backups",j.Safety));err!=nil{return err}
+ if err=syncDirectory(filepath.Join(m.DataDir,"backups"));err!=nil{return err}
  for _,name:=range []string{"uploads",".jwt-secret",".calden-update-preferences.json"}{
   present,err:=exists(filepath.Join(data,name));if err!=nil{return err}
   if !present{continue}
