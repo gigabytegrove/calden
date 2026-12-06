@@ -1,0 +1,200 @@
+name: Calden 1.5.2 — Consolidated production release
+on:
+  push:
+    branches: [release/1.5.2-production]
+  workflow_dispatch:
+permissions:
+  contents: write
+  packages: write
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: calden_test
+          POSTGRES_USER: calden
+          POSTGRES_PASSWORD: ci-local-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U calden -d calden_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.4'
+      - name: Use the matching PostgreSQL 17 tools for real restore tests
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/pg-tools"
+          cat > "$RUNNER_TEMP/pg-tools/tool" <<'SH'
+          #!/usr/bin/env bash
+          set -Eeuo pipefail
+          name="${0##*/}"
+          exec docker run --rm --network host --user "$(id -u):$(id -g)" \
+            -v /tmp:/tmp -v "$RUNNER_TEMP:$RUNNER_TEMP" \
+            -e PGSERVICEFILE -e PGPASSWORD --entrypoint "$name" postgres:17-alpine "$@"
+          SH
+          chmod 0755 "$RUNNER_TEMP/pg-tools/tool"
+          for tool in pg_dump pg_restore psql; do ln -s tool "$RUNNER_TEMP/pg-tools/$tool"; done
+          echo "$RUNNER_TEMP/pg-tools" >> "$GITHUB_PATH"
+      - name: Verify server source
+        env:
+          CALDEN_TEST_DATABASE_URL: postgres://calden:ci-local-only@127.0.0.1:5432/calden_test?sslmode=disable
+        run: |
+          go mod tidy
+          gofmt -w internal/updater/manager.go internal/updater/recovery_test.go internal/api/p0_integrity_test.go
+          sh -n docker-entrypoint.sh
+          go vet ./...
+          go test -count=1 ./...
+          go test -race -count=1 ./internal/updater
+      - name: Verify browser regression suite
+        run: |
+          npm install --no-audit --no-fund
+          npm run build:css
+          npm run test:web
+      - name: Compile exact final runtime once per architecture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          test "$(cat VERSION)" = 1.5.2
+          mkdir -p stage dist images
+          for arch in amd64 arm64; do
+            mkdir -p "stage/$arch"
+            CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -ldflags="-s -w -X main.version=1.5.2" -o "stage/$arch/calden" ./cmd/calden
+            cp -a web "stage/$arch/web"
+            cp docker-entrypoint.sh "stage/$arch/entrypoint.sh"
+            (cd "stage/$arch" && tar -czf "../../dist/calden-linux-$arch.tar.gz" calden web)
+          done
+          gh release download v1.5.1 -R "$GITHUB_REPOSITORY" -D dist -p 'calden-tracker-linux-*.tar.gz'
+          (cd dist && printf '%s  %s\n' aec071f58ade5f2120bc70ab440353f49d224884e718a78fbbb4f096016c5e83 calden-tracker-linux-amd64.tar.gz dd70bec76ee272ad1dd37d8bfd39547ca05a5d33444c5d1357247a27a3229a2a calden-tracker-linux-arm64.tar.gz | sha256sum -c -)
+          (cd dist && sha256sum calden-linux-amd64.tar.gz calden-linux-arm64.tar.gz calden-tracker-linux-amd64.tar.gz calden-tracker-linux-arm64.tar.gz > SHA256SUMS && sha256sum -c SHA256SUMS)
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Reuse exact verified container foundation
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          base=ghcr.io/gigabytegrove/calden@sha256:ec03d7912aba7577f9f0964e4748268fc163009153f780f3587fe8a16ed75470
+          for arch in amd64 arm64; do
+            ctx="stage/$arch"
+            cat > "$ctx/Dockerfile" <<'DOCKERFILE'
+          ARG BASE
+          FROM ${BASE}
+          COPY --chown=calden:calden --chmod=0755 calden /app/calden
+          COPY --chown=calden:calden web/ /app/web/
+          COPY --chown=calden:calden --chmod=0755 entrypoint.sh /app/docker-entrypoint.sh
+          DOCKERFILE
+            image="ghcr.io/gigabytegrove/calden:1.5.2-$arch"
+            docker buildx build --platform "linux/$arch" --load --network none --provenance=false --build-arg "BASE=$base" --label "org.opencontainers.image.version=1.5.2" --label "org.opencontainers.image.revision=$GITHUB_SHA" --tag "$image" "$ctx"
+            cid="$(docker create --platform "linux/$arch" "$image")"
+            docker cp "$cid:/app/calden" "$ctx/installed"
+            docker rm "$cid"
+            cmp "$ctx/calden" "$ctx/installed"
+            docker run --rm --platform "linux/$arch" --entrypoint /app/calden "$image" version | grep -Fx 'Version: 1.5.2'
+            docker run --rm --platform "linux/$arch" --entrypoint sh "$image" -ec 'test -x /usr/bin/chromium; test -x /app/docker-entrypoint.sh; test -x /usr/bin/pg_dump; test -x /usr/bin/pg_restore'
+            docker save "$image" | gzip -1 > "images/calden-1.5.2-$arch.tar.gz"
+          done
+          (cd images && sha256sum calden-1.5.2-*.tar.gz > SHA256SUMS)
+      - name: Actual legacy in-app update, restore, rollback and replacement
+        run: bash scripts/release/qualify-152.sh dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: calden-1.5.2-qualified
+          path: |
+            dist/
+            images/
+          compression-level: 0
+          retention-days: 7
+  publish:
+    needs: qualify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: calden-1.5.2-qualified
+          path: qualified
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish only the already qualified bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          cd qualified
+          (cd dist && sha256sum -c SHA256SUMS)
+          (cd images && sha256sum -c SHA256SUMS)
+          image=ghcr.io/gigabytegrove/calden
+          tag=v1.5.2
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          test "$latest" = v1.5.1 || test "$latest" = "$tag"
+          for arch in amd64 arm64; do
+            ref="$image:1.5.2-$arch"
+            docker load -i "images/calden-1.5.2-$arch.tar.gz"
+            expected="$(python3 - "images/calden-1.5.2-$arch.tar.gz" "$arch" "$GITHUB_SHA" <<'PY'
+          import hashlib,json,sys,tarfile
+          with tarfile.open(sys.argv[1],"r:gz") as t:
+              rows=json.load(t.extractfile("manifest.json"))
+              assert len(rows)==1
+              raw=t.extractfile(rows[0]["Config"]).read();c=json.loads(raw)
+              assert c["architecture"]==sys.argv[2] and c["config"]["Labels"]["org.opencontainers.image.revision"]==sys.argv[3]
+              print("sha256:"+hashlib.sha256(raw).hexdigest())
+          PY
+            )"
+            echo "$expected" > "$arch.config"
+            if docker buildx imagetools inspect --raw "$ref" > remote.json 2>/dev/null; then
+              jq -e --arg id "$expected" '.config.digest==$id' remote.json
+            else
+              docker push --platform "linux/$arch" "$ref"
+              docker buildx imagetools inspect --raw "$ref" | jq -e --arg id "$expected" '.config.digest==$id'
+            fi
+          done
+          verify_index(){
+            docker buildx imagetools inspect --raw "$image:$1" > index.json
+            for arch in amd64 arm64;do
+              digest="$(jq -er --arg a "$arch" '.manifests[]|select(.platform.os=="linux" and .platform.architecture==$a)|.digest' index.json)"
+              docker buildx imagetools inspect --raw "$image@$digest" | jq -e --arg id "$(cat "$arch.config")" '.config.digest==$id'
+            done
+          }
+          if docker buildx imagetools inspect "$image:1.5.2" >/dev/null 2>&1; then verify_index 1.5.2
+          else docker buildx imagetools create --tag "$image:1.5.2" "$image:1.5.2-amd64" "$image:1.5.2-arm64"; verify_index 1.5.2; fi
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" dist/* --target "$GITHUB_SHA" --title "Calden 1.5.2 — Maintenance" --notes-file ../docs/releases/v1.5.2.md --draft
+          fi
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > releases.json
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib
+          rows=[r for page in json.load(open("releases.json")) for r in page if r["tag_name"]=="v1.5.2"]
+          assert len(rows)==1 and rows[0]["target_commitish"]==os.environ["GITHUB_SHA"] and not rows[0]["prerelease"]
+          assets=rows[0]["assets"];files={p.name:p for p in pathlib.Path("dist").iterdir() if p.is_file()}
+          assert len(files)==5 and {a["name"] for a in assets}==set(files)
+          for a in assets:
+              p=files[a["name"]]
+              with p.open("rb") as f:digest=hashlib.file_digest(f,"sha256").hexdigest()
+              assert a["size"]==p.stat().st_size and a["state"]=="uploaded" and a["digest"]=="sha256:"+digest
+          PY
+          gh release edit "$tag" --draft=false --latest
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
+          docker buildx imagetools create --tag "$image:latest" "$image:1.5.2"
+          docker logout ghcr.io
+          verify_index 1.5.2
+          verify_index latest
+          echo "PASS: exact qualified artifacts publicly distributed"

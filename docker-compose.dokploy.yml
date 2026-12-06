@@ -54,9 +54,7 @@ services:
       start_period: 10s
 
   calden:
-    build:
-      context: https://github.com/gigabytegrove/calden.git#main
-      dockerfile: Dockerfile
+    image: ghcr.io/gigabytegrove/calden:1.5.2
     restart: unless-stopped
     depends_on:
       secrets:
