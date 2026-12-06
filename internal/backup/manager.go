@@ -67,12 +67,12 @@ func (m *Manager) CreateBundle(ctx context.Context) (string, string, error) {
 		return "", "", err
 	}
 
-	filename := "calden-backup-" + time.Now().UTC().Format("20060102-150405") + ".tar.gz"
+	filename := "calden-backup-" + time.Now().UTC().Format("20060102-150405.000000000") + ".tar.gz"
 	bundlePath := filepath.Join(m.DataDir, "backups", filename)
 	tempPath := bundlePath + ".tmp"
-	_ = os.Remove(tempPath)
+	defer os.Remove(tempPath)
 
-	file, err := os.OpenFile(tempPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
+	file, err := os.OpenFile(tempPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
 		return "", "", err
 	}
@@ -214,7 +214,8 @@ func (m *Manager) Status() RestoreStatus {
 
 
 func (m *Manager) SavedPath(name string) (string, error) {
-	name = filepath.Base(strings.TrimSpace(name))
+	name = strings.TrimSpace(name)
+	if filepath.Base(name) != name { return "", errors.New("invalid backup name") }
 	if name == "" || name == "." || name == ".." {
 		return "", errors.New("invalid backup name")
 	}
@@ -222,7 +223,7 @@ func (m *Manager) SavedPath(name string) (string, error) {
 		return "", errors.New("invalid backup name")
 	}
 	path := filepath.Join(m.DataDir, "backups", name)
-	info, err := os.Stat(path)
+	info, err := os.Lstat(path)
 	if err != nil {
 		return "", err
 	}
@@ -240,85 +241,99 @@ func (m *Manager) DeleteSaved(name string) error {
 	return os.Remove(path)
 }
 
-func validateBundle(path, dataDir string) (Manifest, string, error) {
-	file, err := os.Open(path)
-	if err != nil {
-		return Manifest{}, "", err
+// ExtractRestore is also invoked by the immutable base image at startup.
+// Revalidate the pending archive rather than trusting a previous upload check.
+func ExtractRestore(path, work string) (Manifest, error) {
+	info, err := os.Lstat(work)
+	if err != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
+		return Manifest{}, errors.New("restore extraction directory must be private")
 	}
+	entries, err := os.ReadDir(work)
+	if err != nil || len(entries) != 0 {
+		return Manifest{}, errors.New("restore extraction directory must be empty")
+	}
+	file, err := os.Open(path)
+	if err != nil { return Manifest{}, err }
 	defer file.Close()
 	gz, err := gzip.NewReader(file)
-	if err != nil {
-		return Manifest{}, "", errors.New("file is not a gzip-compressed CalDen backup")
-	}
+	if err != nil { return Manifest{}, errors.New("file is not a gzip-compressed CalDen backup") }
 	defer gz.Close()
 	tr := tar.NewReader(gz)
-
-	work, err := os.MkdirTemp(dataDir, ".restore-validate-*")
-	if err != nil {
-		return Manifest{}, "", err
-	}
-	cleanup := true
-	defer func() {
-		if cleanup {
-			_ = os.RemoveAll(work)
-		}
-	}()
-
 	var manifest Manifest
-	foundManifest := false
-	foundDump := false
-	dumpPath := filepath.Join(work, "calden.dump")
-
+	foundManifest, foundDump := false, false
+	seen := make(map[string]bool)
+	var total int64
 	for {
 		header, err := tr.Next()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			return Manifest{}, "", err
-		}
+		if errors.Is(err, io.EOF) { break }
+		if err != nil { return Manifest{}, err }
 		name := filepath.ToSlash(filepath.Clean(header.Name))
-		if strings.HasPrefix(name, "../") || name == ".." || filepath.IsAbs(header.Name) {
-			return Manifest{}, "", fmt.Errorf("backup contains unsafe path %q", header.Name)
+		if filepath.IsAbs(header.Name) || name == ".." || strings.HasPrefix(name, "../") ||
+			strings.ContainsAny(header.Name, "\\r\\n") ||
+			header.Size < 0 || total > (8<<30)-header.Size || len(seen) >= 100000 || seen[name] {
+			return Manifest{}, fmt.Errorf("backup contains an unsafe, duplicate or oversized entry %q", header.Name)
 		}
-		if name != "manifest.json" && name != "calden.dump" && !strings.HasPrefix(name, "data/") {
-			return Manifest{}, "", fmt.Errorf("backup contains unsupported entry %q", header.Name)
+		total += header.Size
+		seen[name] = true
+		// Restore only the files CreateBundle actually exports. In particular
+		// an uploaded archive may not write .calden-runtime, updater status,
+		// backup queues, credentials from unrelated files, or executable paths.
+		switch {
+		case name == "manifest.json", name == "calden.dump",
+			name == "data/.jwt-secret", name == "data/.calden-update-preferences.json":
+			if header.Typeflag != tar.TypeReg { return Manifest{}, errors.New("backup metadata must be a regular file") }
+		case name == "data", name == "data/uploads":
+			if header.Typeflag != tar.TypeDir { return Manifest{}, errors.New("backup directory entry is not a directory") }
+		case strings.HasPrefix(name, "data/uploads/"):
+			if header.Typeflag != tar.TypeReg && header.Typeflag != tar.TypeDir { return Manifest{}, errors.New("unsupported upload archive entry") }
+		default:
+			return Manifest{}, fmt.Errorf("backup contains unsupported entry %q", name)
 		}
-		if header.Typeflag != tar.TypeReg && header.Typeflag != tar.TypeDir {
-			return Manifest{}, "", fmt.Errorf("backup contains unsupported entry type %q", header.Name)
+		if (name == "manifest.json" || name == "data/.jwt-secret" || name == "data/.calden-update-preferences.json") && header.Size > 1<<20 {
+			return Manifest{}, errors.New("backup metadata is too large")
 		}
+		target := filepath.Join(work, name)
+		if header.Typeflag == tar.TypeDir {
+			if err := os.MkdirAll(target, 0700); err != nil { return Manifest{}, err }
+			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(target), 0700); err != nil { return Manifest{}, err }
+		out, err := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		if err != nil { return Manifest{}, err }
+		n, copyErr := io.Copy(out, tr)
+		closeErr := out.Close()
+		if copyErr != nil { return Manifest{}, copyErr }
+		if closeErr != nil { return Manifest{}, closeErr }
+		if n != header.Size { return Manifest{}, errors.New("incomplete backup archive entry") }
 		switch name {
 		case "manifest.json":
-			if header.Size > 1<<20 {
-				return Manifest{}, "", errors.New("backup manifest is too large")
-			}
-			if err := json.NewDecoder(io.LimitReader(tr, 1<<20)).Decode(&manifest); err != nil {
-				return Manifest{}, "", errors.New("backup manifest is invalid")
-			}
+			raw, err := os.ReadFile(target)
+			if err != nil || json.Unmarshal(raw, &manifest) != nil { return Manifest{}, errors.New("backup manifest is invalid") }
 			foundManifest = true
 		case "calden.dump":
-			out, err := os.OpenFile(dumpPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
-			if err != nil {
-				return Manifest{}, "", err
-			}
-			if _, err := io.Copy(out, tr); err != nil {
-				_ = out.Close()
-				return Manifest{}, "", err
-			}
-			if err := out.Close(); err != nil {
-				return Manifest{}, "", err
-			}
-			foundDump = true
+			foundDump = header.Size > 0
 		}
 	}
+	// Consume the remainder to validate gzip checksum/trailer. Reject appended
+	// non-padding archive data instead of silently accepting a second archive.
+	tail, err := io.Copy(io.Discard, io.LimitReader(gz, 1<<20))
+	if err != nil || tail >= 1<<20 { return Manifest{}, errors.New("invalid backup gzip trailer") }
 	if !foundManifest || manifest.Product != Product || manifest.FormatVersion != FormatVersion {
-		return Manifest{}, "", errors.New("file is not a supported CalDen backup")
+		return Manifest{}, errors.New("file is not a supported CalDen backup")
 	}
-	if manifest.DatabaseFile != "calden.dump" || !foundDump {
-		return Manifest{}, "", errors.New("CalDen database backup is missing")
+	if manifest.DatabaseFile != "calden.dump" || !foundDump { return Manifest{}, errors.New("CalDen database backup is missing") }
+	return manifest, nil
+}
+
+func validateBundle(path, dataDir string) (Manifest, string, error) {
+	work, err := os.MkdirTemp(dataDir, ".restore-validate-*")
+	if err != nil { return Manifest{}, "", err }
+	manifest, err := ExtractRestore(path, work)
+	if err != nil {
+		_ = os.RemoveAll(work)
+		return Manifest{}, "", err
 	}
-	cleanup = false
-	return manifest, dumpPath, nil
+	return manifest, filepath.Join(work, "calden.dump"), nil
 }
 
 func validateDump(path string) error {

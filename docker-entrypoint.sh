@@ -36,43 +36,16 @@ apply_pending_restore() {
   mkdir -p "$BACKUPS"
   chmod 0700 "$BACKUPS" || true
 
-  entries="$(tar -tzf "$PENDING")" || {
-    echo "CalDen: restore archive could not be read; leaving current database untouched." >&2
-    mv "$PENDING" "$BACKUPS/failed-restore-invalid-$(date -u '+%Y%m%d-%H%M%S').tar.gz" || true
-    write_restore_result "failed_validation"
-    return 0
-  }
-
-  found_manifest=0
-  found_dump=0
-  old_ifs="$IFS"
-  IFS='
-'
-  for entry in $entries; do
-    case "$entry" in
-      /*|../*|*/../*|*/..)
-        echo "CalDen: restore archive contains an unsafe path; refusing restore." >&2
-        mv "$PENDING" "$BACKUPS/failed-restore-unsafe-$(date -u '+%Y%m%d-%H%M%S').tar.gz" || true
-        write_restore_result "failed_validation"
-        IFS="$old_ifs"
-        return 0
-        ;;
-    esac
-    [ "$entry" = "manifest.json" ] && found_manifest=1
-    [ "$entry" = "calden.dump" ] && found_dump=1
-  done
-  IFS="$old_ifs"
-
-  if [ "$found_manifest" -ne 1 ] || [ "$found_dump" -ne 1 ]; then
-    echo "CalDen: restore archive is missing required files; refusing restore." >&2
-    mv "$PENDING" "$BACKUPS/failed-restore-incomplete-$(date -u '+%Y%m%d-%H%M%S').tar.gz" || true
-    write_restore_result "failed_validation"
-    return 0
-  fi
-
   work="$(mktemp -d "$DATA_DIR/.restore-work-XXXXXX")"
   trap 'rm -rf "$work"' EXIT INT TERM
-  tar -xzf "$PENDING" -C "$work"
+  if ! /app/calden extract-restore "$PENDING" "$work"; then
+    echo "CalDen: pending restore failed safe archive validation; database untouched." >&2
+    mv "$PENDING" "$BACKUPS/failed-restore-invalid-$(date -u '+%Y%m%d-%H%M%S').tar.gz"
+    write_restore_result "failed_validation"
+    rm -rf "$work"
+    trap - EXIT INT TERM
+    return 0
+  fi
 
   if ! pg_restore --list "$work/calden.dump" >/dev/null 2>&1; then
     echo "CalDen: staged PostgreSQL dump failed validation; refusing restore." >&2
@@ -98,7 +71,7 @@ apply_pending_restore() {
   chmod 0600 "$safety" || true
 
   echo "CalDen: applying staged PostgreSQL restore."
-  if PGPASSWORD="$password" pg_restore     -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME"     --clean --if-exists --no-owner --no-privileges "$work/calden.dump"; then
+  if PGPASSWORD="$password" pg_restore     -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME"     --single-transaction --exit-on-error --clean --if-exists --no-owner --no-privileges "$work/calden.dump"; then
 
     if [ -d "$work/data" ]; then
       echo "CalDen: restoring persistent application data."
@@ -108,16 +81,10 @@ apply_pending_restore() {
     write_restore_result "success" "$(basename "$safety")"
     echo "CalDen: restore completed successfully."
   else
-    echo "CalDen: restore failed; rolling PostgreSQL back to the safety backup." >&2
-    if PGPASSWORD="$password" pg_restore       -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME"       --clean --if-exists --no-owner --no-privileges "$safety"; then
-      mv "$PENDING" "$BACKUPS/failed-restore-$stamp.tar.gz" || true
-      write_restore_result "failed_rolled_back" "$(basename "$safety")"
-      echo "CalDen: original database restored after failed restore." >&2
-    else
-      write_restore_result "failed_rollback" "$(basename "$safety")"
-      echo "CalDen: CRITICAL: restore and automatic rollback both failed. Safety backup: $safety" >&2
-      exit 1
-    fi
+    echo "CalDen: transactional restore failed; PostgreSQL rolled back the transaction." >&2
+    mv "$PENDING" "$BACKUPS/failed-restore-$stamp.tar.gz"
+    write_restore_result "failed_rolled_back" "$(basename "$safety")"
+
   fi
 
   rm -rf "$work"

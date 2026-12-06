@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/gigabytegrove/calden/internal/api"
+	"github.com/gigabytegrove/calden/internal/backup"
 	"github.com/gigabytegrove/calden/internal/reminders"
     "github.com/gigabytegrove/calden/internal/push"
 	"github.com/gigabytegrove/calden/internal/store"
@@ -25,6 +26,10 @@ import (
 var version = "1.5.1"
 
 func main() {
+	if len(os.Args) == 4 && os.Args[1] == "extract-restore" {
+		if _, err := backup.ExtractRestore(os.Args[2], os.Args[3]); err != nil { log.Fatal(err) }
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "version" {
 		fmt.Printf("Calden\nVersion: %s\n", version)
 		return
