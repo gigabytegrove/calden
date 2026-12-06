@@ -32,7 +32,7 @@ func (s *server) downloadBackup(w http.ResponseWriter, r *http.Request) {
 func (s *server) stageRestore(w http.ResponseWriter, r *http.Request) {
 	s.maintenanceMu.Lock()
 	defer s.maintenanceMu.Unlock()
-	if s.updater.Busy(){writeError(w,http.StatusConflict,"An application update is in progress");return}
+	if s.restartPending||s.updater.Busy(){writeError(w,http.StatusConflict,"An application update or restart is in progress");return}
 	r.Body = http.MaxBytesReader(w, r.Body, maxRestoreUploadBytes+(8<<20))
 	if err := r.ParseMultipartForm(32 << 20); err != nil {
 		writeError(w, http.StatusBadRequest, "Could not read the backup upload")
@@ -67,7 +67,7 @@ func (s *server) stageRestore(w http.ResponseWriter, r *http.Request) {
 func (s *server) cancelRestore(w http.ResponseWriter, r *http.Request) {
 	s.maintenanceMu.Lock()
 	defer s.maintenanceMu.Unlock()
-	if s.updater.Busy(){writeError(w,http.StatusConflict,"An application update is in progress");return}
+	if s.restartPending||s.updater.Busy(){writeError(w,http.StatusConflict,"An application update or restart is in progress");return}
 	if err := s.backup.CancelPending(); err != nil {
 		writeError(w, 500, "Could not cancel the staged restore")
 		return
@@ -114,7 +114,8 @@ func (s *server) deleteSavedBackup(w http.ResponseWriter, r *http.Request) {
 func (s *server) restartSystem(w http.ResponseWriter, r *http.Request) {
 	s.maintenanceMu.Lock()
 	defer s.maintenanceMu.Unlock()
-	if s.updater.Busy(){writeError(w,http.StatusConflict,"An application update is in progress");return}
+	if s.restartPending||s.updater.Busy(){writeError(w,http.StatusConflict,"An application update or restart is in progress");return}
+	s.restartPending=true
 	s.audit(r, "restart", "system", nil, "Restarted CalDen", nil)
 	writeJSON(w, http.StatusAccepted, map[string]any{
 		"restarting": true,

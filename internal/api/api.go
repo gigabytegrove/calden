@@ -48,6 +48,7 @@ type server struct {
     pushAppID string
     pushAPIKey string
 	maintenanceMu sync.Mutex
+	restartPending bool
 	updater   *updater.Manager
 	backup    *backup.Manager
 }

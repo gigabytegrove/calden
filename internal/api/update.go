@@ -49,6 +49,7 @@ func (s *server) saveUpdatePreferences(w http.ResponseWriter, r *http.Request) {
 func (s *server) installUpdate(w http.ResponseWriter, r *http.Request) {
 	s.maintenanceMu.Lock()
 	defer s.maintenanceMu.Unlock()
+	if s.restartPending{writeError(w,http.StatusConflict,"A system restart is pending");return}
 	var in struct {
 		Version string `json:"version"`
 	}
@@ -68,6 +69,7 @@ func (s *server) installUpdate(w http.ResponseWriter, r *http.Request) {
 func (s *server) rollbackUpdate(w http.ResponseWriter, r *http.Request) {
 	s.maintenanceMu.Lock()
 	defer s.maintenanceMu.Unlock()
+	if s.restartPending{writeError(w,http.StatusConflict,"A system restart is pending");return}
 	status, err := s.updater.Rollback()
 	if err != nil {
 		writeError(w, http.StatusConflict, err.Error())
