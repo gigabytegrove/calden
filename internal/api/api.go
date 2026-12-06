@@ -1,6 +1,7 @@
 package api
 
 import (
+	"sync"
 	"errors"
 	"encoding/json"
 	"io"
@@ -46,6 +47,7 @@ type server struct {
     pushSenderID string
     pushAppID string
     pushAPIKey string
+	maintenanceMu sync.Mutex
 	updater   *updater.Manager
 	backup    *backup.Manager
 }

@@ -14,12 +14,15 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/gigabytegrove/calden/internal/dbconfig"
 )
 
 const (
 	Product            = "CalDen"
 	FormatVersion      = 1
-	PendingRestoreName = ".calden-restore-pending.tar.gz"
+	PendingRestoreName = ".calden-restore-v2-pending.tar.gz"
+	LegacyPendingRestoreName = ".calden-restore-pending.tar.gz"
 	RestoreResultName  = ".calden-restore-result.json"
 )
 
@@ -53,6 +56,11 @@ func New(dataDir, version string) *Manager {
 }
 
 func (m *Manager) CreateBundle(ctx context.Context) (string, string, error) {
+	dsn,err:=dbconfig.URL();if err!=nil{return "","",err}
+	return m.createBundle(ctx,dsn)
+}
+
+func (m *Manager) createBundle(ctx context.Context,dsn string) (string, string, error) {
 	if err := os.MkdirAll(filepath.Join(m.DataDir, "backups"), 0700); err != nil {
 		return "", "", err
 	}
@@ -63,7 +71,7 @@ func (m *Manager) CreateBundle(ctx context.Context) (string, string, error) {
 	defer os.RemoveAll(work)
 
 	dumpPath := filepath.Join(work, "calden.dump")
-	if err := dumpDatabase(ctx, dumpPath); err != nil {
+	if err := dumpDatabaseURL(ctx, dsn, dumpPath); err != nil {
 		return "", "", err
 	}
 
@@ -176,6 +184,9 @@ func (m *Manager) ValidateAndStage(source io.Reader, maxBytes int64) (Manifest, 
 	}
 
 	pending := filepath.Join(m.DataDir, PendingRestoreName)
+	if _, err := os.Lstat(filepath.Join(m.DataDir, LegacyPendingRestoreName)); !errors.Is(err, os.ErrNotExist) {
+		return Manifest{}, errors.New("cancel the previously staged legacy restore first")
+	}
 	if err := os.Rename(tempPath, pending); err != nil {
 		return Manifest{}, err
 	}
@@ -184,17 +195,17 @@ func (m *Manager) ValidateAndStage(source io.Reader, maxBytes int64) (Manifest, 
 }
 
 func (m *Manager) CancelPending() error {
-	err := os.Remove(filepath.Join(m.DataDir, PendingRestoreName))
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	return err
+ if _,err:=os.Lstat(filepath.Join(m.DataDir,restoreJournalName));!errors.Is(err,os.ErrNotExist){return errors.New("restore recovery is in progress")}
+ for _,name:=range []string{PendingRestoreName,LegacyPendingRestoreName}{
+  if err:=os.Remove(filepath.Join(m.DataDir,name));err!=nil&&!errors.Is(err,os.ErrNotExist){return err}
+ }
+ return nil
 }
 
 func (m *Manager) Status() RestoreStatus {
 	status := RestoreStatus{Backups: []SavedBackup{}}
-	if _, err := os.Stat(filepath.Join(m.DataDir, PendingRestoreName)); err == nil {
-		status.Pending = true
+	for _,name:=range []string{PendingRestoreName,LegacyPendingRestoreName,restoreJournalName}{
+		if _,err:=os.Lstat(filepath.Join(m.DataDir,name));!errors.Is(err,os.ErrNotExist){status.Pending=true}
 	}
 	if body, err := os.ReadFile(filepath.Join(m.DataDir, RestoreResultName)); err == nil {
 		_ = json.Unmarshal(body, &status.Last)
@@ -340,7 +351,9 @@ func validateBundle(path, dataDir string) (Manifest, string, error) {
 }
 
 func validateDump(path string) error {
-	output, err := exec.Command("pg_restore", "--list", path).CombinedOutput()
+	ctx,cancel:=context.WithTimeout(context.Background(),30*time.Second)
+	defer cancel()
+	output, err := exec.CommandContext(ctx,"pg_restore", "--list", path).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(output)))
 	}
@@ -348,32 +361,15 @@ func validateDump(path string) error {
 }
 
 func dumpDatabase(ctx context.Context, destination string) error {
-	host := env("CALDEN_DB_HOST", "localhost")
-	port := env("CALDEN_DB_PORT", "5432")
-	name := env("CALDEN_DB_NAME", "calden")
-	user := env("CALDEN_DB_USER", "calden")
-	password, err := databasePassword()
-	if err != nil {
-		return err
-	}
-	cmd := exec.CommandContext(ctx, "pg_dump", "-h", host, "-p", port, "-U", user, "-d", name, "-Fc", "-f", destination)
-	cmd.Env = append(os.Environ(), "PGPASSWORD="+password)
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("pg_dump failed: %w: %s", err, strings.TrimSpace(string(output)))
-	}
-	return nil
+ dsn,err:=dbconfig.URL();if err!=nil{return err}
+ return dumpDatabaseURL(ctx,dsn,destination)
 }
-
-func databasePassword() (string, error) {
-	if file := strings.TrimSpace(os.Getenv("CALDEN_DB_PASSWORD_FILE")); file != "" {
-		body, err := os.ReadFile(file)
-		if err != nil {
-			return "", err
-		}
-		return strings.TrimSpace(string(body)), nil
-	}
-	return strings.TrimSpace(os.Getenv("CALDEN_DB_PASSWORD")), nil
+func dumpDatabaseURL(ctx context.Context,dsn,destination string) error {
+ cmd,cleanup,err:=dbconfig.Command(ctx,dsn,"pg_dump","--format=custom","--exclude-schema=calden_restore_control","--file="+destination)
+ if err!=nil{return err};defer cleanup()
+ // Do not return PostgreSQL connection strings or database content to logs.
+ if err=cmd.Run();err!=nil{return fmt.Errorf("pg_dump failed: %w",err)}
+ return os.Chmod(destination,0600)
 }
 
 func addFile(tw *tar.Writer, source, name string) error {

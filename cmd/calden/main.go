@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -18,6 +17,7 @@ import (
 
 	"github.com/gigabytegrove/calden/internal/api"
 	"github.com/gigabytegrove/calden/internal/backup"
+	"github.com/gigabytegrove/calden/internal/dbconfig"
 	"github.com/gigabytegrove/calden/internal/reminders"
     "github.com/gigabytegrove/calden/internal/push"
 	"github.com/gigabytegrove/calden/internal/store"
@@ -35,7 +35,7 @@ func main() {
 		return
 	}
 	port := env("CALDEN_PORT", "8787")
-	databaseURL, err := databaseURLFromEnv()
+	databaseURL, err := dbconfig.URL()
 	if err != nil {
 		log.Fatalf("database configuration: %v", err)
 	}
@@ -45,6 +45,11 @@ func main() {
 	if err := os.MkdirAll(dataDir, 0700); err != nil {
 		log.Fatalf("create data directory: %v", err)
 	}
+
+	restoreCtx, restoreCancel := context.WithTimeout(context.Background(), 45*time.Minute)
+	err = backup.New(dataDir, version).ApplyPending(restoreCtx, databaseURL)
+	restoreCancel()
+	if err != nil { log.Fatalf("restore recovery requires attention: %v", err) }
 
 	jwtSecret, err := loadOrCreateSecret(dataDir)
 	if err != nil {
@@ -112,39 +117,6 @@ func main() {
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		log.Printf("shutdown: %v", err)
 	}
-}
-
-func databaseURLFromEnv() (string, error) {
-	if explicit := strings.TrimSpace(os.Getenv("CALDEN_DATABASE_URL")); explicit != "" {
-		return explicit, nil
-	}
-
-	host := env("CALDEN_DB_HOST", "localhost")
-	port := env("CALDEN_DB_PORT", "5432")
-	name := env("CALDEN_DB_NAME", "calden")
-	user := env("CALDEN_DB_USER", "calden")
-	password := strings.TrimSpace(os.Getenv("CALDEN_DB_PASSWORD"))
-	if passwordFile := strings.TrimSpace(os.Getenv("CALDEN_DB_PASSWORD_FILE")); passwordFile != "" {
-		b, err := os.ReadFile(passwordFile)
-		if err != nil {
-			return "", fmt.Errorf("read CALDEN_DB_PASSWORD_FILE: %w", err)
-		}
-		password = strings.TrimSpace(string(b))
-	}
-	if password == "" {
-		password = "calden"
-	}
-
-	u := &url.URL{
-		Scheme: "postgres",
-		User:   url.UserPassword(user, password),
-		Host:   host + ":" + port,
-		Path:   name,
-	}
-	q := u.Query()
-	q.Set("sslmode", env("CALDEN_DB_SSLMODE", "disable"))
-	u.RawQuery = q.Encode()
-	return u.String(), nil
 }
 
 func env(key, fallback string) string {

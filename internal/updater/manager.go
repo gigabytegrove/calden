@@ -21,6 +21,8 @@ import (
 	"strings"
 	"syscall"
 	"sync"
+
+	"github.com/gigabytegrove/calden/internal/dbconfig"
 	"time"
 )
 
@@ -161,6 +163,8 @@ func (m *Manager) SavePreferences(p Preferences) (Preferences, error) {
 	return p, nil
 }
 
+func (m *Manager) Busy() bool { return activeState(m.Status().State) }
+
 func (m *Manager) Status() Status {
 	status, err := m.readStatus()
 	if err != nil {
@@ -206,6 +210,9 @@ func (m *Manager) Check(ctx context.Context) (CheckResult, error) {
 func (m *Manager) Install(ctx context.Context, version string) (Status, error) {
 	m.operationMu.Lock()
 	defer m.operationMu.Unlock()
+	for _,name:=range []string{".calden-restore-pending.tar.gz",".calden-restore-v2-pending.tar.gz",".calden-restore-journal.json"}{
+		if _,err:=os.Lstat(filepath.Join(m.DataDir,name));!errors.Is(err,os.ErrNotExist){return Status{},errors.New("complete or cancel the pending restore before changing versions")}
+	}
 	version = strings.TrimSpace(strings.TrimPrefix(version, "v"))
 	if !versionPattern.MatchString(version) {
 		return Status{}, errors.New("invalid release version")
@@ -254,6 +261,9 @@ func (m *Manager) Install(ctx context.Context, version string) (Status, error) {
 func (m *Manager) Rollback() (Status, error) {
 	m.operationMu.Lock()
 	defer m.operationMu.Unlock()
+	for _,name:=range []string{".calden-restore-pending.tar.gz",".calden-restore-v2-pending.tar.gz",".calden-restore-journal.json"}{
+		if _,err:=os.Lstat(filepath.Join(m.DataDir,name));!errors.Is(err,os.ErrNotExist){return Status{},errors.New("complete or cancel the pending restore before changing versions")}
+	}
 	current, err := m.readStatus()
 	if err != nil {
 		return Status{}, err
@@ -475,39 +485,22 @@ func (m *Manager) activateAndExec(target, binary, webDir, version string, starte
 }
 
 func (m *Manager) createDatabaseBackup(targetVersion string) (string, error) {
-	backupDir := filepath.Join(m.DataDir, "backups")
-	if err := os.MkdirAll(backupDir, 0700); err != nil {
-		return "", err
-	}
-	path := filepath.Join(backupDir, fmt.Sprintf("pre-update-%s-to-%s-%s.dump", safeName(m.CurrentVersion), safeName(targetVersion), time.Now().UTC().Format("20060102-150405")))
-	host := env("CALDEN_DB_HOST", "localhost")
-	port := env("CALDEN_DB_PORT", "5432")
-	name := env("CALDEN_DB_NAME", "calden")
-	user := env("CALDEN_DB_USER", "calden")
-	password, err := databasePassword()
-	if err != nil {
-		return "", err
-	}
-	args := []string{"-h", host, "-p", port, "-U", user, "-d", name, "-Fc", "-f", path}
-	cmd := exec.Command("pg_dump", args...)
-	cmd.Env = append(os.Environ(), "PGPASSWORD="+password)
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		_ = os.Remove(path)
-		return "", fmt.Errorf("pg_dump failed: %w: %s", err, strings.TrimSpace(string(output)))
-	}
-	return path, nil
-}
-
-func databasePassword() (string, error) {
-	if file := strings.TrimSpace(os.Getenv("CALDEN_DB_PASSWORD_FILE")); file != "" {
-		body, err := os.ReadFile(file)
-		if err != nil {
-			return "", err
-		}
-		return strings.TrimSpace(string(body)), nil
-	}
-	return strings.TrimSpace(os.Getenv("CALDEN_DB_PASSWORD")), nil
+ backupDir:=filepath.Join(m.DataDir,"backups")
+ if err:=os.MkdirAll(backupDir,0700);err!=nil{return "",err}
+ path:=filepath.Join(backupDir,fmt.Sprintf("pre-update-%s-to-%s-%s.dump",safeName(m.CurrentVersion),safeName(targetVersion),time.Now().UTC().Format("20060102-150405.000000000")))
+ temp,err:=os.CreateTemp(backupDir,".pre-update-*.dump");if err!=nil{return "",err}
+ tempPath:=temp.Name();defer os.Remove(tempPath)
+ if err=temp.Close();err!=nil{return "",err}
+ dsn,err:=dbconfig.URL();if err!=nil{return "",err}
+ ctx,cancel:=context.WithTimeout(context.Background(),15*time.Minute);defer cancel()
+ cmd,cleanup,err:=dbconfig.Command(ctx,dsn,"pg_dump","--format=custom","--exclude-schema=calden_restore_control","--file="+tempPath)
+ if err!=nil{return "",err};defer cleanup()
+ if err=cmd.Run();err!=nil{return "",fmt.Errorf("pg_dump failed: %w",err)}
+ if err=os.Chmod(tempPath,0600);err!=nil{return "",err}
+ verify,err:=exec.CommandContext(ctx,"pg_restore","--list",tempPath).Output()
+ if err!=nil||len(verify)==0{return "",errors.New("safety database dump did not pass validation")}
+ if err=os.Rename(tempPath,path);err!=nil{return "",err}
+ return path,nil
 }
 
 func (m *Manager) fetchReleases(ctx context.Context) ([]releasePayload, error) {
