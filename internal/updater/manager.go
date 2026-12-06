@@ -277,7 +277,13 @@ func (m *Manager) Rollback() (Status, error) {
 	}
 	if previous.Kind == "runtime" {
 		rel, err := filepath.Rel(filepath.Join(m.RuntimeDir, "releases"), previous.Path)
-		if err != nil || !versionPattern.MatchString(rel) || !filepath.IsAbs(previous.Path) || rel != previous.Version {
+		nameOK := rel == previous.Version
+		if suffix, ok := strings.CutPrefix(rel, previous.Version+"-"); ok {
+			if _, parseErr := strconv.ParseUint(suffix, 10, 64); parseErr == nil { nameOK = true }
+		}
+		resolved, resolveErr := filepath.EvalSymlinks(previous.Path)
+		if err != nil || resolveErr != nil || resolved != filepath.Clean(previous.Path) ||
+			!versionPattern.MatchString(previous.Version) || !filepath.IsAbs(previous.Path) || !nameOK {
 			return Status{}, errors.New("invalid rollback runtime path")
 		}
 		if err := verifyRuntime(filepath.Join(previous.Path, "calden"), previous.Version); err != nil {
@@ -364,10 +370,8 @@ func (m *Manager) performInstall(version string, release releasePayload, started
 		m.fail(version, started, "The release directory could not be prepared.", err)
 		return
 	}
-	stage := filepath.Join(releasesDir, version+".tmp")
-	target := filepath.Join(releasesDir, version)
-	_ = os.RemoveAll(stage)
-	if err := os.MkdirAll(stage, 0700); err != nil {
+	stage, err := os.MkdirTemp(releasesDir, version+"-")
+	if err != nil {
 		m.fail(version, started, "The release staging directory could not be created.", err)
 		return
 	}
@@ -396,20 +400,10 @@ func (m *Manager) performInstall(version string, release releasePayload, started
 	}
 
 	m.progress("installing", "Installing update", "Activating verified release", 88)
-	// A release directory may still be a rollback target. Never remove it
-	// before a verified replacement is ready; use a unique immutable directory.
-	if _, err := os.Lstat(target); err == nil {
-		_ = os.RemoveAll(stage)
-		m.fail(version, started, "A staged release already exists; retaining it for recovery.", errors.New("release directory already exists"))
-		return
-	} else if !errors.Is(err, os.ErrNotExist) {
-		m.fail(version, started, "Could not inspect release directory.", err)
-		return
-	}
-	if err := os.Rename(stage, target); err != nil {
-		m.fail(version, started, "The verified release could not be activated.", err)
-		return
-	}
+	// The stage was created at a unique path. It becomes immutable once
+	// verified and selected. Retrying the same release never removes a
+	// previous or currently running executable.
+	target := stage
 	if err := m.rememberPrevious(); err != nil {
 		m.fail(version, started, "The previous runtime could not be preserved for rollback.", err)
 		return
