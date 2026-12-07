@@ -1,0 +1,114 @@
+name: Calden security stabilization candidate
+on:
+  push:
+    branches: [security/stabilization-20261207]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: calden_test
+          POSTGRES_PASSWORD: calden_test_only
+          POSTGRES_DB: calden_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U calden_test -d calden_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      CALDEN_TEST_DATABASE_URL: postgres://calden_test:calden_test_only@127.0.0.1:5432/calden_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.4'
+      - name: Resolve and test dependency changes
+        run: |
+          set -Eeuo pipefail
+          export GOTOOLCHAIN=local
+          mkdir -p evidence
+          go mod tidy
+          go mod verify
+          go list -m all > evidence/modules.txt
+          cp go.mod go.sum evidence/
+          mkdir -p "$RUNNER_TEMP/pg-tools"
+          cat > "$RUNNER_TEMP/pg-tools/tool" <<'SH'
+          #!/usr/bin/env bash
+          set -Eeuo pipefail
+          name="${0##*/}"
+          exec docker run --rm --network host --user "$(id -u):$(id -g)" \
+            -v /tmp:/tmp -v "$RUNNER_TEMP:$RUNNER_TEMP" \
+            -e PGSERVICEFILE -e PGPASSWORD --entrypoint "$name" postgres:17-alpine "$@"
+          SH
+          chmod 0755 "$RUNNER_TEMP/pg-tools/tool"
+          for tool in pg_dump pg_restore psql; do ln -s tool "$RUNNER_TEMP/pg-tools/$tool"; done
+          export PATH="$RUNNER_TEMP/pg-tools:$PATH"
+          go test -count=1 ./...
+          go vet ./...
+          go test -race ./internal/updater
+          npm install --no-audit --no-fund
+          npm run build:css
+          npm run test:web
+      - name: Build native container candidate
+        run: |
+          set -Eeuo pipefail
+          docker build --build-arg TARGETOS=linux --build-arg TARGETARCH=${{ matrix.arch }} -t calden-security:candidate .
+          docker run --rm --entrypoint sh calden-security:candidate -ec '
+            test ! -e /usr/local/lib/node_modules/npm
+            test -x /app/calden
+            test -x /usr/bin/chromium
+            /usr/bin/chromium --version
+            /app/calden version
+            node /opt/calden-parcel/node_modules/universal-parcel-scraper/dist/cli/index.js detect 1Z999AA10123456784 | grep -qi ups
+            pg_dump --version
+            pg_restore --version
+          '
+      - name: Rebuild portable tracker from updated Alpine libraries
+        run: |
+          set -Eeuo pipefail
+          docker build -f Dockerfile.tracker-compat --target export -t calden-tracker-security:candidate .
+          cid="$(docker create calden-tracker-security:candidate /bin/true)"
+          trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
+          mkdir -p tracker
+          docker cp "$cid:/runtime" tracker/runtime
+          docker run --rm --user 10001:10001 -v "$PWD/tracker/runtime:/tracker:ro" --entrypoint sh alpine:3.22 -ec '
+            export LD_LIBRARY_PATH=/tracker/lib:/tracker/lib/pulseaudio:/tracker/chromium
+            /tracker/node --version
+            /tracker/node /tracker/parcel/node_modules/universal-parcel-scraper/dist/cli/index.js detect 1Z999AA10123456784 | grep -qi ups
+            /tracker/chromium/chromium --version
+          '
+          tar --dereference -C tracker -czf "evidence/calden-tracker-linux-${{ matrix.arch }}.tar.gz" runtime
+          (cd evidence && sha256sum calden-tracker-linux-*.tar.gz > TRACKER-SHA256SUMS)
+      - name: Scan native container and portable runtime
+        run: |
+          set -Eeuo pipefail
+          docker save calden-security:candidate -o /tmp/calden-security.tar
+          docker run --rm -v /tmp/calden-security.tar:/scan/image.tar:ro ghcr.io/aquasecurity/trivy:0.77.0 image --input /scan/image.tar --scanners vuln --format json --timeout 30m > evidence/trivy-native.json
+          docker run --rm -v "$PWD/tracker/runtime:/scan:ro" ghcr.io/aquasecurity/trivy:0.77.0 fs --scanners vuln --format json --timeout 30m /scan > evidence/trivy-tracker.json
+          jq -e '.Results | type=="array"' evidence/trivy-native.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: calden-security-${{ matrix.arch }}
+          path: evidence/
+          compression-level: 0
+          retention-days: 7

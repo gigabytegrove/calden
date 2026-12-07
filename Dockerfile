@@ -48,6 +48,7 @@ RUN npm install --no-audit --no-fund --ignore-scripts --no-save \
 FROM node:26.12.1-trixie-slim
 
 RUN apt-get update \
+    && apt-get -y upgrade \
     && apt-get install -y --no-install-recommends ca-certificates postgresql-client tzdata chromium wget \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system calden \
@@ -64,7 +65,9 @@ COPY docker-entrypoint.sh /app/docker-entrypoint.sh
 
 USER root
 RUN chmod 0755 /app/docker-entrypoint.sh /app/calden \
-    && chown -R calden:calden /app /data
+    && chown -R calden:calden /app /data \
+    && rm -rf /usr/local/lib/node_modules/npm /opt/yarn-v1.22.22 \
+    && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/yarn /usr/local/bin/yarnpkg
 
 USER calden
 
