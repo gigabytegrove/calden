@@ -2,7 +2,7 @@ name: Server CI
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "v2.0-visual-fidelity"]
   pull_request:
 
 permissions:
@@ -253,8 +253,19 @@ jobs:
               throw new Error('Compiled Tailwind stylesheet is not linked');
             }
 
+            await page.locator('.view-switcher button[data-days="30"]').click();
+            await page.locator('.day-grid').waitFor({state:'visible'});
+            await page.screenshot({path:'calden-v2-calendar-desktop.png',fullPage:true});
+            await page.setViewportSize({width:390,height:844});
+            await page.locator('.mobile-nav a[data-page="dashboard"]').click();
+            await page.locator('#page-dashboard').waitFor({state:'visible'});
+            await page.screenshot({path:'calden-v2-today-mobile.png',fullPage:true});
+            await page.setViewportSize({width:1440,height:1000});
+            await page.locator('.primary-nav [data-page="calendar"]').click();
             for (const days of ['1', '7', '14', '30']) {
+              if (days === '1' || days === '14') await page.locator('.v2-more-views > summary').click();
               await page.locator('.view-switcher button[data-days="' + days + '"]').click();
+              if (days === '1' || days === '14') await page.locator('.v2-more-views > summary').click();
               if (days === '1' || days === '7') {
                 await page.locator('.timeline-wrap').waitFor({ state: 'visible' });
               } else {
@@ -1776,6 +1787,14 @@ jobs:
           docker compose -p calden-raw-smoke -f docker-compose.dokploy.yml ps
           docker compose -p calden-raw-smoke -f docker-compose.dokploy.yml logs
           exit 1
+
+      - name: Upload actual Calden browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: calden-v2-rendered-reference-check
+          path: calden-v2-*.png
+          if-no-files-found: warn
 
       - name: Show container logs on failure
         if: failure()

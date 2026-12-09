@@ -528,7 +528,7 @@ function calendarViewStart(){
   const anchor=startOfDay(state.anchorDate);
   if(state.viewDays===1)return anchor;
   if(state.viewDays===30)anchor.setDate(1);
-  const firstDay=(state.me?.week_start||state.settings?.week_start)==="monday"?1:0;
+  const firstDay=(state.me?.week_start&&state.me.week_start!=="default"?state.me.week_start:state.settings?.week_start)==="monday"?1:0;
   const offset=(anchor.getDay()-firstDay+7)%7;
   return addDays(anchor,-offset);
 }
@@ -536,6 +536,7 @@ function eventMatchesFilters(e){
   if(state.hiddenCalendars.has(e.calendar_id))return false;
   if(state.filters.category&&e.category_id!==state.filters.category)return false;
   if(state.filters.person&&!(e.assignees||[]).some(a=>a.id===state.filters.person))return false;
+  if(window.caldenV2&&!window.caldenV2.matchesMembers(e))return false;
   if(state.filters.query){
     const haystack=[
       e.title,e.location,e.notes,e.calendar_name,e.category_name,
@@ -557,7 +558,7 @@ function renderCalendarFilters(){
   if(category)category.value=state.filters.category;
   if(person)person.value=state.filters.person;
   if(search&&search.value!==state.filters.query)search.value=state.filters.query;
-  $("#clear-calendar-filters")?.classList.toggle("hidden",!state.filters.category&&!state.filters.person&&!state.filters.query);
+  $("#clear-calendar-filters")?.classList.toggle("hidden",!state.filters.category&&!state.filters.person&&!state.filters.query&&!window.caldenV2?.hasMemberFilter());
 }
 
 function renderBillNavigation(){
@@ -954,7 +955,7 @@ function renderCalendar(){
   $("#calendar-strip").innerHTML=state.calendars.map(cal=>{
     const hidden=state.hiddenCalendars.has(cal.id);
     return `<button class="calendar-pill ${hidden?"calendar-hidden":""}" data-calendar-id="${cal.id}" aria-pressed="${!hidden}">
-      <span class="dot" style="--cal:${safeColor(cal.color)}"></span><span>${escapeHTML(cal.name)}</span>
+      <span class="dot" style="--cal:${safeColor(cal.color)}"></span><span class="v2-cal-glyph" style="--cal:${safeColor(cal.color)}">${window.caldenV2?.calendarGlyph(cal)||""}</span><span>${escapeHTML(cal.name)}</span>
     </button>`;
   }).join("");
   renderCalendarFilters();
@@ -1066,10 +1067,11 @@ function billPaidAvatar(e){
 function calendarEventBlock(e,compact=false){
   const bill=isBillCalendar(e.calendar_id);
   const time=e.all_day?"All day":formatTime(new Date(e.starts_at));
-  const meta=(bill?[billAmountLabel(e),e.category_name]:[time,e.category_name]).filter(Boolean).join(" · ");
+  const meta=bill?(billPaymentStatus(e)==="due"?"Due":billAmountLabel(e)||"Bill"):e.all_day?"":time;
+  const presentation=window.caldenV2?.eventPresentation(e)||{icon:"",warm:bill};
   const paymentAvatar=bill?billPaidAvatar(e):"";
-  return `<button class="calendar-event ${compact?"compact":""} ${bill?"v2-bill-event":""}" data-event-key="${escapeAttr(eventKey(e))}" style="--cal:${safeColor(e.calendar_color||e.color)}">
-    <span class="event-color"></span><span class="calendar-event-copy"><strong>${e.is_recurring?'<span class="repeat-mark" title="Repeating event">↻</span> ':""}${billCalendarStatusMarker(e)}${escapeHTML(e.title)}</strong><small>${escapeHTML(meta)}</small></span>${bill?paymentAvatar:avatarMini(e)}
+  return `<button class="calendar-event ${compact?"compact":""} ${bill?"v2-bill-event":""} ${presentation.warm?"v2-warm-event":"v2-blue-event"}" data-event-key="${escapeAttr(eventKey(e))}" style="--cal:${safeColor(e.calendar_color||e.color)}">
+    <span class="event-color">${presentation.icon}</span><span class="calendar-event-copy"><strong>${e.is_recurring?'<span class="repeat-mark" title="Repeating event">↻</span> ':""}${billCalendarStatusMarker(e)}${escapeHTML(e.title)}</strong>${meta?`<small>${escapeHTML(meta)}</small>`:""}</span>${bill?paymentAvatar:avatarMini(e)}
   </button>`;
 }
 function avatarMini(e){
@@ -2248,10 +2250,10 @@ $("#calendar-prev").addEventListener("click",async()=>{state.anchorDate=state.vi
 $("#calendar-next").addEventListener("click",async()=>{state.anchorDate=state.viewDays===30?new Date(state.anchorDate.getFullYear(),state.anchorDate.getMonth()+1,1):addDays(state.anchorDate,state.viewDays);history.pushState({calden:true},"",caldenPageURL("calendar"));await loadEvents();renderCalendar();renderAgenda()});
 $("#calendar-today").addEventListener("click",async()=>{state.anchorDate=startOfDay(new Date());history.pushState({calden:true},"",caldenPageURL("calendar"));await loadEvents();renderCalendar();renderAgenda()});
 $("#calendar-category-filter").addEventListener("change",e=>{state.filters.category=e.target.value;renderCalendar();renderAgenda()});
-$("#calendar-person-filter").addEventListener("change",e=>{state.filters.person=e.target.value;renderCalendar();renderAgenda()});
+$("#calendar-person-filter").addEventListener("change",e=>{state.filters.person=e.target.value;window.caldenV2?.resetMembers();renderCalendar();renderAgenda()});
 $("#calendar-search").addEventListener("input",e=>{state.filters.query=e.target.value.trim();renderCalendar();renderAgenda()});
 $("#clear-calendar-filters").addEventListener("click",()=>{
-  state.filters={category:"",person:"",query:""};renderCalendar();renderAgenda();
+  state.filters={category:"",person:"",query:""};window.caldenV2?.resetMembers();renderCalendar();renderAgenda();
 });
 $("#agenda-search").addEventListener("input",renderAgenda);
 $("#agenda-kind").addEventListener("change",renderAgenda);

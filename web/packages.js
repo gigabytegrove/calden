@@ -87,7 +87,7 @@
     const target=dateInputValue(day);
     return shipments.filter(p=>p.expected_date===target&&p.status!=="delivered").map(p=>
       '<button type="button" class="calendar-event compact package-calendar-item" style="--cal:#a36c24" data-package-id="'+attr(p.id)+'" title="'+attr("Package: "+p.label+" — "+labelStatus(p.status))+'">'+
-      '<span class="event-color"></span><span class="calendar-event-copy"><strong>📦 '+esc(p.label)+'</strong><small>'+esc(labelStatus(p.status))+'</small></span></button>'
+      '<span class="event-color"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 10 9-5m-9 5-9-5m9 5v10M7.5 4.5l9 5"/></svg></span><span class="calendar-event-copy"><strong>'+esc(p.label)+'</strong><small>'+esc(labelStatus(p.status))+'</small></span></button>'
     ).join("");
   }
   function bindCalendar(host){
