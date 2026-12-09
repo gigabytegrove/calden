@@ -806,6 +806,17 @@
         <div><p class="eyebrow">Connected services</p><h2>Integrations</h2><p class="muted">Move existing schedules into Calden and connect the services your household already uses.</p></div>
       </div>
       <div class="integration-stack">
+        <section class="panel integration-card stack" id="microsoft-config-panel">
+          <h3>Outlook &amp; Microsoft 365</h3><p class="muted">Register a Microsoft Entra web application with delegated Microsoft Graph Mail.Read and offline_access consent. Use the exact HTTPS redirect URI shown below. Members connect their own inboxes; no mail is sent, modified, or marked as read.</p>
+          <form id="microsoft-config-form" class="stack">
+            <label>Application (client) ID<input name="client_id" maxlength="36" required></label>
+            <label>Tenant<input name="tenant" value="common" maxlength="36" required></label>
+            <label>Registered redirect URI<input name="redirect_uri" type="url" maxlength="2048" required></label>
+            <label>Client secret<input name="client_secret" type="password" autocomplete="new-password" maxlength="4096" placeholder="Leave blank to retain current secret"></label>
+            <label class="family-inline-check"><input name="enabled" type="checkbox"> Enable Microsoft mailbox connections</label>
+            <div class="form-actions"><button class="button" type="submit">Save OAuth configuration</button></div>
+          </form><p id="microsoft-config-status" role="status" class="status-line"></p>
+        </section>
         <section class="panel integration-card stack" id="ha-config-panel">
           <h3>Home Assistant</h3><p class="muted">Connect your own Home Assistant server and share only selected devices with selected adults. Controls are limited to explicitly authorized lights, switches and fans. Do not share switches connected to safety-critical equipment.</p>
           <form id="ha-config-form" class="stack">
@@ -1360,7 +1371,7 @@
     </div>
     <section class="package-inbound-section" aria-label="Automatic mailbox discovery">
       <h3>Automatically discover packages from your inbox</h3>
-      <p class="muted">Connect Gmail using a dedicated Google app password, or an administrator-approved IMAP server. Calden reads recent messages over verified TLS without marking them as read. Mailbox passwords are encrypted and never displayed again. Outlook and Microsoft 365 require OAuth and are not supported by this password-based connection.</p>
+      <p class="muted">Connect Gmail using a dedicated Google app password, or an administrator-approved IMAP server. Calden reads recent messages over verified TLS without marking them as read. Mailbox passwords are encrypted and never displayed again. Outlook and Microsoft 365 use the separate OAuth connection below.</p>
       <form id="package-mailbox-form" class="stack">
         <label>IMAP server
           <input name="hostname" maxlength="253" value="imap.gmail.com" required autocomplete="off" spellcheck="false" aria-describedby="package-imap-host-help">
@@ -1382,6 +1393,11 @@
         <p id="package-mailbox-status" class="status-line" role="status" aria-live="polite">No mailbox connected.</p>
       </form>
     </section>
+    <section class="package-inbound-section stack" aria-label="Microsoft OAuth mailbox">
+      <h3>Outlook and Microsoft 365</h3><p class="muted">Authorize your inbox using Microsoft sign-in. Calden imports tracking numbers from recent inbox messages without changing your mail. You can disconnect at any time.</p>
+      <div class="package-form-actions"><button id="microsoft-connect" type="button" class="button">Connect Microsoft mailbox</button><button id="microsoft-toggle" type="button" class="button secondary hidden">Pause scans</button><button id="microsoft-check" type="button" class="button secondary hidden">Check now</button><button id="microsoft-status-refresh" type="button" class="button secondary">Refresh status</button><button id="microsoft-disconnect" type="button" class="button danger hidden">Disconnect</button></div>
+      <p id="microsoft-mail-status" role="status" class="status-line" aria-live="polite"></p>
+    </section>
   </div>
 </dialog>
 
@@ -1397,6 +1413,7 @@
 <script src="/calendar-subscriptions.js?v=2.0.2" defer></script>
 <script src="/recipe-shopping.js?v=2.0.2" defer></script>
 <script src="/home-assistant.js?v=2.0.2" defer></script>
+<script src="/microsoft-mail.js?v=2.0.2" defer></script>
 <script src="/family-care.js?v=2.0.2-family-care" defer></script>
 <script src="/family-appearance.js?v=2.0.2-family-appearance" defer></script>
 <script src="/notification-preferences.js?v=2.0.2-user-alerts" defer></script>

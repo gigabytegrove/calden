@@ -12,6 +12,9 @@ type packageImportResult struct{Created,Skipped,Found int}
 // and secure IMAP scans. It never stores full email or trusts messages to
 // update an existing shipment's status or date.
 func(s *server) storePackageMailRaw(ctx context.Context,owner uuid.UUID,raw string)(packageImportResult,error){
+ return s.storePackageMailRawScoped(ctx,owner,raw,nil)
+}
+func(s *server) storePackageMailRawScoped(ctx context.Context,owner uuid.UUID,raw string,microsoftScan *uuid.UUID)(packageImportResult,error){
  out:=packageImportResult{}
  subject,found,err:=extractEmailPackages(raw)
  expectedDate:=extractPackageEstimatedDate(raw)
@@ -21,6 +24,10 @@ func(s *server) storePackageMailRaw(ctx context.Context,owner uuid.UUID,raw stri
  tx,err:=s.db.Begin(ctx)
  if err!=nil{return out,err}
  defer tx.Rollback(ctx)
+ if microsoftScan!=nil{
+  var checked uuid.UUID
+  if err=tx.QueryRow(ctx,"SELECT owner_id FROM microsoft_mail_connections WHERE owner_id=$1 AND scan_token=$2 AND enabled FOR SHARE",owner,*microsoftScan).Scan(&checked);err!=nil{return out,err}
+ }
  for _,p:=range found {
   if !packageTrackingPattern.MatchString(p.TrackingNumber){continue}
   var id uuid.UUID
