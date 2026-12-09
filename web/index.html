@@ -1285,6 +1285,23 @@
   </form>
 </dialog>
 
+<dialog id="recipe-shopping-dialog" class="package-dialog" aria-labelledby="recipe-shopping-title">
+  <div class="package-form stack">
+    <div class="package-dialog-head"><h2 id="recipe-shopping-title">Add recipe ingredients to shopping</h2><button id="recipe-shopping-close" class="button secondary compact" type="button">Close</button></div>
+    <p id="recipe-shopping-source" class="muted"></p>
+    <form id="recipe-shopping-form" class="stack">
+      <label>Destination shopping list<select name="list_id" required></select></label>
+      <p class="muted">Check quantities and units. Unrecognized measurements require manual selection. Compatible unpurchased items will be combined.</p>
+      <div id="recipe-shopping-items" class="stack"></div>
+      <div class="form-actions"><button type="submit" class="button">Preview import</button></div>
+    </form>
+    <section id="recipe-shopping-preview" class="stack hidden" aria-label="Import preview">
+      <h3>Review changes</h3><div id="recipe-shopping-plan" class="stack"></div>
+      <button type="button" id="recipe-shopping-confirm" class="button">Confirm import</button>
+    </section>
+    <p id="recipe-shopping-status" role="status" aria-live="polite"></p>
+  </div>
+</dialog>
 <dialog id="record-attachments-dialog" class="package-dialog" aria-labelledby="record-attachments-title">
   <div class="package-form stack">
     <div class="package-dialog-head"><h2 id="record-attachments-title">Attachments</h2><button type="button" class="button secondary compact" id="record-attachments-close">Close</button></div>
@@ -1357,6 +1374,7 @@
 <script src="/record-attachments.js?v=2.0.2" defer></script>
 <script src="/personal-export.js?v=2.0.2" defer></script>
 <script src="/calendar-subscriptions.js?v=2.0.2" defer></script>
+<script src="/recipe-shopping.js?v=2.0.2" defer></script>
 <script src="/family-care.js?v=2.0.2-family-care" defer></script>
 <script src="/family-appearance.js?v=2.0.2-family-appearance" defer></script>
 <script src="/notification-preferences.js?v=2.0.2-user-alerts" defer></script>

@@ -63,6 +63,7 @@
   if(meal.note){const note=document.createElement("span");note.className="muted";note.textContent=meal.note;info.append(note)}
   const actions=document.createElement("div");actions.className="meals-actions";
   actions.append(buildButton("Edit","mealEdit",meal.id),buildButton("Remove","mealDelete",meal.id));
+  if(state.settings?.shopping_enabled===true)actions.append(buildButton("Shopping list","mealShopping",meal.id));
   entry.append(info,actions);return entry;
  }
  function render(){
@@ -160,11 +161,12 @@
  });
  schedule.addEventListener("click",async event=>{
   if(busy||!ready||!adult())return;
-  const target=event.target.closest("[data-meal-edit],[data-meal-delete]");
+  const target=event.target.closest("[data-meal-edit],[data-meal-delete],[data-meal-shopping]");
   if(!target||!schedule.contains(target))return;
-  const id=Number(target.dataset.mealEdit||target.dataset.mealDelete);
+  const id=Number(target.dataset.mealEdit||target.dataset.mealDelete||target.dataset.mealShopping);
   const item=meals.find(m=>Number(m.id)===id);
   if(!item)return;
+  if(target.dataset.mealShopping){window.caldenRecipeShopping?.open(item);return}
   if(target.dataset.mealEdit){
    field("id").value=String(item.id);field("day").value=item.day;
    field("meal").value=item.meal;field("recipe_id").value=String(item.recipe_id);
