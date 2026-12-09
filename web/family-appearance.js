@@ -39,6 +39,8 @@
     let glyph=node.querySelector(".nav-icon");
     if(!glyph){glyph=document.createElement("span");glyph.className="nav-icon";node.prepend(glyph)}
     if(!["dashboard","calendar","bills","notifications"].includes(module.module_id)||!glyph.querySelector("svg"))glyph.innerHTML=icon(module.icon);
+    // The combined Tasks & Chores label belongs to renderChores.
+    if(node.classList.contains("chore-nav")){node.querySelector(".family-nav-label")?.remove();return;}
     let title=node.querySelector(".family-nav-label");
     if(!title){
      title=document.createElement("span");title.className="family-nav-label";

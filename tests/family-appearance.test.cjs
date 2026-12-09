@@ -29,7 +29,8 @@ test("module customization cannot change canonical IDs or bypass permission chec
 test("custom icons are fixed local SVG and labels are escaped",()=>{
  const client=read("web/family-appearance.js");
  assert.match(client,/const shapes=\{/);
- assert.match(client,/title\.textContent=module\.label/);
+ assert.match(client,/title\.textContent=standard\[module\.module_id\]\|\|module\.label/);
+ assert.match(client,/node\.classList\.contains\("chore-nav"\)/);
  assert.match(client,/escapeAttr\(m\.label\)/);
  assert.doesNotMatch(client,/eval\(/);
 });
