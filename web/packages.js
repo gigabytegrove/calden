@@ -11,6 +11,7 @@
   };
   const carriers={amazon:"Amazon",usps:"USPS",ups:"UPS",fedex:"FedEx",other:"Other"};
   let shipments=[];
+  let archivedShipments=[];
   let loading=false;
   let visible=localStorage.getItem("calden_packages_calendar")!=="false";
   const enabled=()=>state.settings?.packages_enabled===true&&!state.me?.is_child;
@@ -34,19 +35,27 @@
     if(!enabled()&&state.currentPage==="packages")navigate("calendar",false);
   }
   async function load(){
-    if(!enabled()){shipments=[];render();renderCalendar();return}
+    if(!enabled()){shipments=[];archivedShipments=[];render();renderCalendar();return}
     if(loading)return;
+    const owner=state.me?.id, token=state.token;
     loading=true;
     status("#packages-status","Loading packages…");
     try{
       const res=await api("/api/packages");
-      if(!enabled())return;
+      if(!enabled()||state.me?.id!==owner||state.token!==token)return;
       shipments=Array.isArray(res?.items)?res.items:[];
+      archivedShipments=[];
+      if($("#packages-filter").value==="archived"){
+        const archived=await api("/api/packages?archived=true");
+        if(!enabled()||state.me?.id!==owner||state.token!==token)return;
+        archivedShipments=(Array.isArray(archived?.items)?archived.items:[]).map(p=>({...p,archived:true}));
+      }
       status("#packages-status","");
       render();
       renderCalendar();
     }catch(err){
-      if(err?.status===403){shipments=[]}
+      if(state.me?.id!==owner||state.token!==token)return;
+      if(err?.status===403){shipments=[];archivedShipments=[]}
       status("#packages-status","Couldn't load packages: "+err.message);
       render();
       renderCalendar();
@@ -62,8 +71,8 @@
     ].map(([n,label])=>'<div class="package-total"><strong>'+n+'</strong><span>'+label+'</span></div>').join("");
     const filter=$("#packages-filter").value;
     const query=$("#packages-search").value.trim().toLowerCase();
-    const shown=shipments.filter(p=>
-      (filter==="all"||(filter==="active"&&p.status!=="delivered")||(filter==="delivered"&&p.status==="delivered"))&&
+    const shown=(filter==="archived"?archivedShipments:shipments).filter(p=>
+      (filter==="archived"||filter==="all"||(filter==="active"&&p.status!=="delivered")||(filter==="delivered"&&p.status==="delivered"))&&
       (!query||[p.label,p.carrier,p.tracking_number,p.status].some(text=>String(text||"").toLowerCase().includes(query)))
     );
     const host=$("#packages-list");
@@ -114,7 +123,8 @@
     }catch(err){host.textContent="Could not load history: "+err.message}
   }
   function openPackage(id=""){
-    const p=shipments.find(item=>item.id===id);
+    const p=[...shipments,...archivedShipments].find(item=>item.id===id);
+    if(id&&!p)return;
     const form=$("#package-form");
     form.reset();
     status("#package-form-error","");
@@ -123,10 +133,11 @@
       formValue(form,key).value=p?.[key]??(key==="carrier"?"ups":key==="status"?"unknown":"");
     }
     formValue(form,"shared").checked=!!p?.shared;
-    const writable=canWrite()&&(!p||p.can_edit);
+    const writable=canWrite()&&(!p||(p.can_edit&&!p.archived));
     form.querySelectorAll("input,select,textarea").forEach(el=>{el.disabled=!writable});
     $("#package-save").classList.toggle("hidden",!writable);
     $("#package-archive").classList.toggle("hidden",!p||!writable);
+    $("#package-permanent-delete").classList.toggle("hidden",!p||!p.can_edit||!canWrite());
     $("#package-form-heading").textContent=p?(writable?"Edit package":"Package details"):"Add package";
     const link=$("#package-track-link");
     link.classList.toggle("hidden",!p?.tracking_url);
@@ -163,6 +174,22 @@
       await api("/api/packages/"+encodeURIComponent(id),{method:"DELETE"});
       $("#package-dialog").close();await load();
       status("#packages-status","Package archived.");
+    }catch(err){status("#package-form-error",err.message)}
+    finally{b.disabled=false}
+  }
+  async function deletePermanently(){
+    const id=formValue($("#package-form"),"id").value;
+    const p=[...shipments,...archivedShipments].find(item=>item.id===id);
+    if(!p?.can_edit||!canWrite()||!confirm("Permanently delete this package and its tracking history? This cannot be undone."))return;
+    const b=$("#package-permanent-delete");
+    b.disabled=true;
+    status("#package-form-error","");
+    try{
+      await api("/api/packages/"+encodeURIComponent(id)+"/permanent",{method:"DELETE"});
+      shipments=shipments.filter(item=>item.id!==id);
+      archivedShipments=archivedShipments.filter(item=>item.id!==id);
+      $("#package-dialog").close();render();renderCalendar();await load();
+      status("#packages-status","Package permanently deleted.");
     }catch(err){status("#package-form-error",err.message)}
     finally{b.disabled=false}
   }
@@ -262,7 +289,7 @@
   }
   function onToggle(){
     renderNav();
-    if(enabled()){load()}else{shipments=[];render();renderCalendar()}
+    if(enabled()){load()}else{shipments=[];archivedShipments=[];render();renderCalendar()}
   }
   function enter(page){
     if(page==="packages"&&enabled())load();
@@ -270,7 +297,7 @@
   $("#packages-refresh").addEventListener("click",load);
   $("#packages-add").addEventListener("click",()=>openPackage());
   $("#packages-import-open").addEventListener("click",openEmail);
-  $("#packages-filter").addEventListener("change",render);
+  $("#packages-filter").addEventListener("change",()=>{render();if($("#packages-filter").value==="archived")load()});
   $("#packages-search").addEventListener("input",render);
   $("#packages-list").addEventListener("click",event=>{
     const button=event.target.closest("[data-package-open]");
@@ -278,6 +305,7 @@
   });
   $("#package-form").addEventListener("submit",save);
   $("#package-archive").addEventListener("click",archive);
+  $("#package-permanent-delete").addEventListener("click",deletePermanently);
   document.querySelectorAll("[data-close-package]").forEach(b=>b.addEventListener("click",()=>$("#package-dialog").close()));
   document.querySelectorAll("[data-close-package-email]").forEach(b=>b.addEventListener("click",()=>$("#package-email-dialog").close()));
   $("#package-email-dialog").addEventListener("close",()=>{$("#package-email-token-value").value=""});

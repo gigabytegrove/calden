@@ -79,6 +79,7 @@ func (s *server) requirePackages(w http.ResponseWriter,r *http.Request)bool{
  var enabled bool
  err:=s.db.QueryRow(r.Context(),"SELECT COALESCE((SELECT value='true' FROM app_settings WHERE key='packages_enabled'),false)").Scan(&enabled)
  if err!=nil {writeError(w,500,"Could not check package tracking settings");return false}
+ if currentActor(r).IsChild {writeError(w,403,"Packages are not available to child accounts");return false}
  if !enabled {writeError(w,403,"Package tracking is disabled by your household administrator");return false}
  return true
 }
@@ -95,7 +96,11 @@ func scanPackage(row interface{Scan(...any)error},actorID uuid.UUID)(packageReco
 func (s *server) listPackages(w http.ResponseWriter,r *http.Request){
  if !s.requirePackages(w,r){return}
  actorID:=currentActor(r).ID
- rows,err:=s.db.Query(r.Context(),"SELECT "+packageColumns+" FROM package_shipments WHERE NOT archived AND (owner_id=$1 OR shared) ORDER BY (status='delivered'),expected_date ASC NULLS LAST,updated_at DESC LIMIT 500",actorID)
+ query:="SELECT "+packageColumns+" FROM package_shipments WHERE NOT archived AND (owner_id=$1 OR shared) ORDER BY (status='delivered'),expected_date ASC NULLS LAST,updated_at DESC LIMIT 500"
+ if r.URL.Query().Get("archived")=="true" {
+  query="SELECT "+packageColumns+" FROM package_shipments WHERE archived AND owner_id=$1 ORDER BY updated_at DESC LIMIT 500"
+ }
+ rows,err:=s.db.Query(r.Context(),query,actorID)
  if err!=nil{writeError(w,500,"Could not load packages");return}
  defer rows.Close()
  items:=make([]packageRecord,0)
@@ -112,7 +117,7 @@ func (s *server) packageByID(w http.ResponseWriter,r *http.Request,write bool)(u
  id,err:=uuid.Parse(r.PathValue("id"))
  if err!=nil{writeError(w,400,"Invalid package identifier");return uuid.Nil,false}
  var allowed bool
- query:="SELECT EXISTS(SELECT 1 FROM package_shipments WHERE id=$1 AND NOT archived AND (owner_id=$2 OR shared))"
+ query:="SELECT EXISTS(SELECT 1 FROM package_shipments WHERE id=$1 AND (owner_id=$2 OR (NOT archived AND shared)))"
  if write {
   if !packageCanWrite(r){writeError(w,403,"You cannot edit packages");return uuid.Nil,false}
   query="SELECT EXISTS(SELECT 1 FROM package_shipments WHERE id=$1 AND NOT archived AND owner_id=$2)"
@@ -191,4 +196,19 @@ func (s *server) packageHistory(w http.ResponseWriter,r *http.Request){
  }
  if rows.Err()!=nil{writeError(w,500,"Could not load tracking history");return}
  writeJSON(w,200,map[string]any{"items":items})
+}
+
+ // Permanent deletion is distinct from archive, which remains available to old clients.
+ // The owner predicate is evaluated atomically in the deletion, including archived records.
+ // Checkpoints are removed by the existing ON DELETE CASCADE constraint.
+func (s *server) deletePackagePermanently(w http.ResponseWriter,r *http.Request){
+ if !s.requirePackages(w,r){return}
+ if !packageCanWrite(r){writeError(w,403,"You cannot delete packages");return}
+ id,err:=uuid.Parse(r.PathValue("id"))
+ if err!=nil{writeError(w,400,"Invalid package identifier");return}
+ tag,err:=s.db.Exec(r.Context(),"DELETE FROM package_shipments WHERE id=$1 AND owner_id=$2",id,currentActor(r).ID)
+ if err!=nil{writeError(w,500,"Could not delete package");return}
+ if tag.RowsAffected()!=1{writeError(w,404,"Package not found");return}
+ s.audit(r,"delete","package",&id,"Permanently deleted a package",nil)
+ w.WriteHeader(http.StatusNoContent)
 }

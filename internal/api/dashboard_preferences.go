@@ -4,6 +4,8 @@ import (
     "encoding/json"
     "net/http"
     "errors"
+    "strings"
+    "github.com/google/uuid"
 
     "github.com/jackc/pgx/v5"
 )
@@ -53,11 +55,34 @@ func validateDashboardPreferences(in dashboardPreferences) bool {
     return true
 }
 
+// A browser profile identifier is a preference selector, never an authorization credential.
+func dashboardDeviceID(r *http.Request)(uuid.UUID,error){
+    value:=strings.TrimSpace(r.Header.Get("X-Calden-Dashboard-Device"))
+    if value=="" {return uuid.Nil,nil}
+    id,err:=uuid.Parse(value)
+    if err!=nil||id==uuid.Nil{return uuid.Nil,errors.New("Invalid dashboard device")}
+    return id,nil
+}
+
 // A person's dashboard is private: never accept a user ID from the client.
 func (s *server) getDashboardPreferences(w http.ResponseWriter,r *http.Request) {
     out:=defaultDashboardPreferences()
     var raw []byte
-    err:=s.db.QueryRow(r.Context(),
+    device,err:=dashboardDeviceID(r)
+    if err!=nil{writeError(w,400,err.Error());return}
+    if device!=uuid.Nil{
+        err=s.db.QueryRow(r.Context(),
+            "SELECT appearance,layout,widgets FROM member_dashboard_device_preferences WHERE user_id=$1 AND device_id=$2",
+            currentActor(r).ID,device).Scan(&out.Appearance,&out.Layout,&raw)
+        if err==nil {
+            if json.Unmarshal(raw,&out.Widgets)!=nil || !validateDashboardPreferences(out) {
+                writeError(w,500,"Could not load your dashboard");return
+            }
+            writeJSON(w,200,sanitizeChildDashboard(out,currentActor(r)));return
+        }
+        if !errors.Is(err,pgx.ErrNoRows){writeError(w,500,"Could not load your dashboard");return}
+    }
+    err=s.db.QueryRow(r.Context(),
         "SELECT appearance,layout,widgets FROM member_dashboard_preferences WHERE user_id=$1",
         currentActor(r).ID).Scan(&out.Appearance,&out.Layout,&raw)
     if errors.Is(err,pgx.ErrNoRows) {
@@ -75,6 +100,8 @@ func (s *server) saveDashboardPreferences(w http.ResponseWriter,r *http.Request)
     if decode(r,&in)!=nil || !validateDashboardPreferences(in) {
         writeError(w,400,"Choose a valid appearance, layout and widgets");return
     }
+    device,deviceErr:=dashboardDeviceID(r)
+    if deviceErr!=nil{writeError(w,400,deviceErr.Error());return}
     a:=currentActor(r)
     if a.IsChild {
       if in.Layout!=a.ChildLayout {writeError(w,403,"A guardian controls your layout");return}
@@ -86,6 +113,18 @@ func (s *server) saveDashboardPreferences(w http.ResponseWriter,r *http.Request)
     }
     raw,err:=json.Marshal(in.Widgets)
     if err!=nil {writeError(w,500,"Could not save your dashboard");return}
+    if device!=uuid.Nil{
+        _,err=s.db.Exec(r.Context(),`
+            INSERT INTO member_dashboard_device_preferences(user_id,device_id,appearance,layout,widgets)
+            VALUES($1,$2,$3,$4,$5::jsonb)
+            ON CONFLICT(user_id,device_id) DO UPDATE SET
+                appearance=EXCLUDED.appearance,layout=EXCLUDED.layout,
+                widgets=EXCLUDED.widgets,updated_at=now()`,
+            currentActor(r).ID,device,in.Appearance,in.Layout,string(raw))
+        if err!=nil{writeError(w,500,"Could not save your dashboard");return}
+        s.audit(r,"update","settings",nil,"Updated dashboard on this device",nil)
+        writeJSON(w,200,in);return
+    }
     _,err=s.db.Exec(r.Context(),`
         INSERT INTO member_dashboard_preferences(user_id,appearance,layout,widgets)
         VALUES($1,$2,$3,$4::jsonb)

@@ -107,7 +107,7 @@
         <button id="dashboard-customize" class="button secondary" type="button" aria-expanded="false">Customize my home</button></div>
       <div id="dashboard-config" class="panel stack hidden">
         <h3>My home layout</h3>
-        <p class="muted">Choose what shows on your dashboard. Use the move buttons on each card to change its order.</p>
+        <p class="muted">Choose what shows on your dashboard on this browser profile. Your other devices keep their own layouts. Use the move buttons on each card to change its order.</p>
         <div class="family-pref-grid">
           <label>Appearance<select id="dashboard-appearance"><option value="system">Follow my device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
           <label>Layout<select id="dashboard-layout"><option value="standard">Standard</option><option value="simple">Simple</option></select></label>
@@ -422,7 +422,7 @@
       </div>
       <div class="package-totals" id="packages-summary" aria-label="Package totals"></div>
       <div class="v2-package-workspace"><aside class="v2-module-rail"><h3>Filter deliveries</h3><div class="package-toolbar">
-        <label>Status <select id="packages-filter"><option value="active">Incoming</option><option value="all">All</option><option value="delivered">Delivered</option></select></label>
+        <label>Status <select id="packages-filter"><option value="active">Incoming</option><option value="all">All</option><option value="delivered">Delivered</option><option value="archived">My archived packages</option></select></label>
         <label>Search <input id="packages-search" type="search" placeholder="Package, carrier or tracking number"></label>
       </div>
       </aside><section class="v2-module-main" aria-label="Delivery list"><h3>Deliveries</h3><p id="packages-status" class="status-line" role="status" aria-live="polite"></p>
@@ -1243,7 +1243,8 @@
     <p class="muted">Private by default. Shared packages are visible to other adult household accounts.</p>
     <p id="package-form-error" class="error" role="alert"></p>
     <div class="package-form-actions">
-      <button type="button" class="button danger hidden" id="package-archive">Archive</button>
+      <button type="button" class="button secondary hidden" id="package-archive">Archive</button>
+      <button type="button" class="button danger hidden" id="package-permanent-delete">Delete permanently</button>
       <a id="package-track-link" class="button secondary hidden" target="_blank" rel="noopener noreferrer">Track with carrier</a>
       <span class="grow"></span><button type="submit" class="button" id="package-save">Save package</button>
     </div>
