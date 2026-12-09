@@ -394,7 +394,7 @@ function readCalDenRoute(){
   const date=day&&/^\d{4}-\d{2}-\d{2}$/.test(day)?calendarDate(day):occurrence&&!Number.isNaN(occurrence.getTime())?occurrence:null;
   const monthValue=params.get("month");
   const month=monthValue&&/^\d{4}-\d{2}$/.test(monthValue)?calendarDate(monthValue+"-01"):null;
-  const tab=page==="settings"&&["general","calendar","optional-features","account","integrations","updates","backups","devices"].includes(parts[1])?parts[1]:settingsAliases.has(parts[0])?parts[0]:null;
+  const tab=page==="settings"&&["general","calendar","alerts","optional-features","account","integrations","updates","backups","devices"].includes(parts[1])?parts[1]:settingsAliases.has(parts[0])?parts[0]:null;
   const days=Number(params.get("days"));
   return {page,detail,id:detail?parts[1]:null,kind:parts[0],at,date,month,tab,days};
 }
