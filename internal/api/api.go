@@ -117,6 +117,7 @@ func New(cfg Config) http.Handler {
     mux.Handle("PUT /api/routines/{id}", s.auth(http.HandlerFunc(s.updateRoutine)))
     mux.Handle("DELETE /api/routines/{id}", s.auth(http.HandlerFunc(s.archiveRoutine)))
     mux.Handle("PUT /api/routines/{id}/steps/{step_id}/status", s.auth(http.HandlerFunc(s.updateRoutineStep)))
+    mux.Handle("PUT /api/routines/{id}/occurrences/{date}/control", s.auth(http.HandlerFunc(s.controlRoutineOccurrence)))
     mux.Handle("GET /api/integrations/recipecove/config", s.auth(s.admin(http.HandlerFunc(s.coveAdminConfig))))
     mux.Handle("PUT /api/integrations/recipecove/config", s.auth(s.admin(http.HandlerFunc(s.coveAdminSave))))
     mux.Handle("POST /api/integrations/recipecove/test", s.auth(s.admin(http.HandlerFunc(s.coveAdminTest))))

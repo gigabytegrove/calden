@@ -27,6 +27,7 @@ type routineInput struct {
  TimeOfDay string `json:"time_of_day"`
  DaysOfWeek []int16 `json:"days_of_week"`
  Steps []routineStepInput `json:"steps"`
+ RequiresApproval *bool `json:"requires_approval,omitempty"`
 }
 func normalizeRoutine(in routineInput)(routineInput,bool) {
  in.Title=strings.TrimSpace(in.Title)
@@ -113,9 +114,10 @@ func (s *server) routinesList(w http.ResponseWriter,r *http.Request){
  manage:=canManageChores(a.Role)
  rows,err:=s.db.Query(r.Context(),`
   SELECT r.id,r.title,r.notes,r.assigned_to,u.display_name,r.created_by,
-   r.time_of_day,r.days_of_week,r.steps,r.created_at,r.updated_at
+   r.time_of_day,r.days_of_week,r.steps,r.created_at,r.updated_at,r.requires_approval,u.is_child,
+   EXISTS(SELECT 1 FROM family_child_guardians g WHERE g.child_id=r.assigned_to AND g.guardian_id=$2)
   FROM family_routines r JOIN users u ON u.id=r.assigned_to
-  WHERE r.archived=false AND ($1::boolean OR r.assigned_to=$2)
+  WHERE r.archived=false AND ($1::boolean OR r.assigned_to=$2 OR EXISTS(SELECT 1 FROM family_child_guardians g WHERE g.child_id=r.assigned_to AND g.guardian_id=$2))
   ORDER BY r.time_of_day,r.title,r.id`,manage,a.ID)
  if err!=nil{writeError(w,500,"Could not load routines");return}
  type item struct{
@@ -124,13 +126,14 @@ func (s *server) routinesList(w http.ResponseWriter,r *http.Request){
   days []int16
   steps []routineStep
   created,updated time.Time
+  requiresApproval,isChild,guardian bool
  }
  records:=[]item{}
  for rows.Next(){
   var v item
   var raw []byte
   if err=rows.Scan(&v.id,&v.title,&v.notes,&v.assigned,&v.name,&v.creator,
-      &v.slot,&v.days,&raw,&v.created,&v.updated);err!=nil{break}
+      &v.slot,&v.days,&raw,&v.created,&v.updated,&v.requiresApproval,&v.isChild,&v.guardian);err!=nil{break}
   if err=json.Unmarshal(raw,&v.steps);err!=nil{break}
   records=append(records,v)
  }
@@ -138,26 +141,53 @@ func (s *server) routinesList(w http.ResponseWriter,r *http.Request){
  rows.Close()
  if err!=nil{writeError(w,500,"Could not read routines");return}
  completed:=map[string]bool{}
+ historyStart:=date.AddDate(0,0,-119).Format("2006-01-02")
+ dateKey:=date.Format("2006-01-02")
  rows,err=s.db.Query(r.Context(),`
-  SELECT p.routine_id,p.user_id,p.step_id
+  SELECT p.routine_id,p.user_id,p.step_id,to_char(p.occurrence_date,'YYYY-MM-DD')
   FROM family_routine_progress p JOIN family_routines r ON r.id=p.routine_id
-  WHERE p.occurrence_date=$1::date
-   AND ($2::boolean OR r.assigned_to=$3)`,date.Format("2006-01-02"),manage,a.ID)
+  WHERE p.occurrence_date BETWEEN $1::date AND $4::date AND p.user_id=r.assigned_to
+   AND ($2::boolean OR r.assigned_to=$3 OR EXISTS(SELECT 1 FROM family_child_guardians g WHERE g.child_id=r.assigned_to AND g.guardian_id=$3))`,historyStart,manage,a.ID,dateKey)
  if err!=nil{writeError(w,500,"Could not load routine progress");return}
  for rows.Next(){
-  var id,person,step uuid.UUID
-  if err=rows.Scan(&id,&person,&step);err!=nil{break}
-  completed[id.String()+"/"+person.String()+"/"+step.String()]=true
+  var id,person,step uuid.UUID;var day string
+  if err=rows.Scan(&id,&person,&step,&day);err!=nil{break}
+  completed[id.String()+"/"+person.String()+"/"+day+"/"+step.String()]=true
  }
  if err==nil{err=rows.Err()}
  rows.Close()
  if err!=nil{writeError(w,500,"Could not read routine progress");return}
+ controls:=map[string]routineOccurrenceControl{}
+ rows,err=s.db.Query(r.Context(),`SELECT c.routine_id,c.user_id,to_char(c.occurrence_date,'YYYY-MM-DD'),c.schedule_override,c.review_status,c.review_note
+ FROM family_routine_occurrence_controls c JOIN family_routines r ON r.id=c.routine_id
+ WHERE c.occurrence_date BETWEEN $1::date AND $4::date AND c.user_id=r.assigned_to
+ AND ($2::boolean OR r.assigned_to=$3 OR EXISTS(SELECT 1 FROM family_child_guardians g WHERE g.child_id=r.assigned_to AND g.guardian_id=$3))`,historyStart,manage,a.ID,dateKey)
+ if err!=nil{writeError(w,500,"Could not load routine exceptions");return}
+ for rows.Next(){
+  var id,person uuid.UUID;var day string;var c routineOccurrenceControl
+  if err=rows.Scan(&id,&person,&day,&c.Schedule,&c.Review,&c.Note);err!=nil{break}
+  controls[id.String()+"/"+person.String()+"/"+day]=c
+ }
+ if err==nil{err=rows.Err()};rows.Close()
+ if err!=nil{writeError(w,500,"Could not read routine exceptions");return}
  out:=[]map[string]any{}
+ today:=s.routineToday(r)
  for _,record:=range records{
+  prefix:=record.id.String()+"/"+record.assigned.String()+"/"
+  control:=controls[prefix+dateKey]
+  due:=routineScheduled(record.days,date,control.Schedule)
+  canReview:=routineReviewer(a,record.isChild,record.guardian,record.assigned)
+  streak:=routineStreak(date,today,record.days,record.requiresApproval,func(day time.Time)(string,string,bool){
+   key:=prefix+day.Format("2006-01-02")
+   c:=controls[key]
+   done:=len(record.steps)>0
+   for _,step:=range record.steps{if !completed[key+"/"+step.ID.String()]{done=false;break}}
+   return c.Schedule,c.Review,done
+  })
   stepItems:=[]map[string]any{}
   done:=0
   for _,step:=range record.steps{
-   isDone:=completed[record.id.String()+"/"+record.assigned.String()+"/"+step.ID.String()]
+   isDone:=completed[prefix+dateKey+"/"+step.ID.String()]
    if isDone{done++}
    stepItems=append(stepItems,map[string]any{"id":step.ID,"title":step.Title,"completed":isDone})
   }
@@ -165,10 +195,12 @@ func (s *server) routinesList(w http.ResponseWriter,r *http.Request){
    "id":record.id,"title":record.title,"notes":record.notes,
    "assigned_to":record.assigned,"assignee_name":record.name,
    "created_by":record.creator,"time_of_day":record.slot,
-   "days_of_week":record.days,"due_today":routineDue(record.days,date),
+   "days_of_week":record.days,"due_today":due,
+   "requires_approval":record.requiresApproval,"schedule_override":routineScheduleValue(control.Schedule),
+   "review_status":routineReviewValue(control.Review),"review_note":control.Note,"streak":streak,"can_review":canReview,
    "steps":stepItems,"done":done,"total":len(record.steps),
    "created_at":record.created,"updated_at":record.updated,
-   "can_manage":manage,"can_complete":manage||record.assigned==a.ID,
+   "can_manage":manage,"can_complete":(manage||record.assigned==a.ID||record.guardian)&&control.Review!="approved"&&due,
   })
  }
  writeJSON(w,200,map[string]any{"date":date.Format("2006-01-02"),"items":out})
@@ -192,10 +224,10 @@ func (s *server) createRoutine(w http.ResponseWriter,r *http.Request){
  if err!=nil{writeError(w,500,"Could not prepare routine");return}
  var id uuid.UUID
  err=s.db.QueryRow(r.Context(),`INSERT INTO family_routines
-  (title,notes,assigned_to,created_by,time_of_day,days_of_week,steps)
-  VALUES($1,$2,$3,$4,$5,$6,$7::jsonb) RETURNING id`,
+  (title,notes,assigned_to,created_by,time_of_day,days_of_week,steps,requires_approval)
+  VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,COALESCE($8::boolean,false)) RETURNING id`,
   clean.Title,clean.Notes,clean.AssignedTo,currentActor(r).ID,
-  clean.TimeOfDay,clean.DaysOfWeek,string(raw)).Scan(&id)
+  clean.TimeOfDay,clean.DaysOfWeek,string(raw),clean.RequiresApproval).Scan(&id)
  if err!=nil{writeError(w,500,"Could not create routine");return}
  s.audit(r,"create","routine",&id,"Created family routine",nil)
  writeJSON(w,201,map[string]any{"id":id})
@@ -225,9 +257,9 @@ func (s *server) updateRoutine(w http.ResponseWriter,r *http.Request){
  payload,err:=json.Marshal(steps)
  if err!=nil{writeError(w,500,"Could not prepare routine");return}
  _,err=tx.Exec(r.Context(),`UPDATE family_routines SET title=$2,notes=$3,
-  assigned_to=$4,time_of_day=$5,days_of_week=$6,steps=$7::jsonb,updated_at=now()
+  assigned_to=$4,time_of_day=$5,days_of_week=$6,steps=$7::jsonb,requires_approval=COALESCE($8::boolean,requires_approval),updated_at=now()
   WHERE id=$1 AND archived=false`,id,clean.Title,clean.Notes,clean.AssignedTo,
-  clean.TimeOfDay,clean.DaysOfWeek,string(payload))
+  clean.TimeOfDay,clean.DaysOfWeek,string(payload),clean.RequiresApproval)
  if err!=nil{writeError(w,500,"Could not update routine");return}
  if err=tx.Commit(r.Context());err!=nil{writeError(w,500,"Could not save routine");return}
  s.audit(r,"update","routine",&id,"Updated family routine",nil)
@@ -270,10 +302,16 @@ func (s *server) updateRoutineStep(w http.ResponseWriter,r *http.Request){
  if errors.Is(err,pgx.ErrNoRows){writeError(w,404,"Routine not found");return}
  if err!=nil{writeError(w,500,"Could not load routine");return}
  actor:=currentActor(r)
- if assigned!=actor.ID&&!canManageChores(actor.Role){
+ var guardian bool
+ if err=tx.QueryRow(r.Context(),"SELECT EXISTS(SELECT 1 FROM family_child_guardians WHERE child_id=$1 AND guardian_id=$2)",assigned,actor.ID).Scan(&guardian);err!=nil{writeError(w,500,"Could not check guardian access");return}
+ if assigned!=actor.ID&&!canManageChores(actor.Role)&&!guardian{
   writeError(w,403,"You can only complete your assigned routines");return
  }
- if !routineDue(days,day){writeError(w,400,"This routine is not scheduled on that day");return}
+ var control routineOccurrenceControl
+ err=tx.QueryRow(r.Context(),"SELECT schedule_override,review_status FROM family_routine_occurrence_controls WHERE routine_id=$1 AND user_id=$2 AND occurrence_date=$3::date",id,assigned,day.Format("2006-01-02")).Scan(&control.Schedule,&control.Review)
+ if err!=nil&&!errors.Is(err,pgx.ErrNoRows){writeError(w,500,"Could not check routine status");return}
+ if control.Review=="approved"{writeError(w,409,"An approved routine must be reopened before changing its steps");return}
+ if !routineScheduled(days,day,control.Schedule){writeError(w,400,"This routine is not scheduled on that day");return}
  var steps []routineStep
  if json.Unmarshal(raw,&steps)!=nil{writeError(w,500,"Could not read checklist");return}
  var stepTitle string
@@ -291,6 +329,10 @@ func (s *server) updateRoutineStep(w http.ResponseWriter,r *http.Request){
     id,assigned,stepID,day.Format("2006-01-02"))
  }
  if err!=nil{writeError(w,500,"Could not update checklist");return}
+ if control.Review=="rejected"{
+  _,err=tx.Exec(r.Context(),"UPDATE family_routine_occurrence_controls SET review_status='pending',review_note='',reviewed_by=NULL,reviewed_at=NULL,updated_at=now(),updated_by=$4 WHERE routine_id=$1 AND user_id=$2 AND occurrence_date=$3::date",id,assigned,day.Format("2006-01-02"),actor.ID)
+  if err!=nil{writeError(w,500,"Could not reset routine review");return}
+ }
  if err=tx.Commit(r.Context());err!=nil{writeError(w,500,"Could not save checklist");return}
  s.audit(r,"update","routine_step",&id,"Updated routine checklist",map[string]any{
   "step_id":stepID,"assigned_to":assigned,"date":day.Format("2006-01-02"),"completed":*in.Completed,

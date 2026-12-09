@@ -22,6 +22,7 @@
      .map(u=>`<option value="${escapeAttr(u.id)}">${escapeHTML(u.display_name)}</option>`).join("");
    field("assigned_to").value=item?.assigned_to||state.me.id;
    field("time_of_day").value=item?.time_of_day||"morning";
+   field("requires_approval").checked=!!item?.requires_approval;
    const days=new Set(item?.days_of_week||[1,2,3,4,5,6,7]);
    form.querySelectorAll("[name=routine_day]").forEach(x=>x.checked=days.has(Number(x.value)));
    stepsBox.replaceChildren(...(item?.steps||[{title:""}]).map(stepRow));
@@ -50,6 +51,11 @@
      const controls=r.can_manage?`<div class="form-actions">
        <button type="button" class="button secondary compact" data-routine-edit="${escapeAttr(r.id)}">Edit</button>
        <button type="button" class="button secondary compact" data-routine-archive="${escapeAttr(r.id)}">Archive</button></div>`:"";
+     const canChangeDate=!state.me?.is_child&&(r.can_manage||r.can_review||r.assigned_to===state.me?.id)&&r.review_status!=="approved";
+     const control=(action,label)=>'<button type="button" class="button secondary compact" data-routine-control="'+action+'" data-routine-id="'+escapeAttr(r.id)+'">'+label+'</button>';
+     const exception=canChangeDate?(r.schedule_override==="skip"||r.schedule_override==="extra"?control("normal","Use normal schedule"):r.due_today?control("skip","Skip this date"):control("extra","Add this date")):"";
+     const review=r.requires_approval&&r.can_review?(r.review_status==="approved"?control("reopen","Reopen review"):r.due_today&&r.done===r.total?control("approve","Approve")+control("reject","Return for correction"):""):"";
+     const reviewStatus=r.requires_approval?'<p class="muted">Review: '+escapeHTML(r.review_status==="approved"?"Approved":r.review_status==="rejected"?"Needs correction":r.done===r.total?"Awaiting approval":"Pending completion")+(r.review_note?" · "+escapeHTML(r.review_note):"")+'</p>':"";
      const checklist=r.due_today?`<div class="routine-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Routine completion"><span style="width:${pct}%"></span></div>
        <p class="muted">${r.done} of ${r.total} steps finished</p>
        <div class="routine-step-list">${r.steps.map(step=>`<label class="routine-step ${step.completed?"is-completed":""}">
@@ -60,7 +66,7 @@
      return `<article class="panel routine-card" data-routine-id="${escapeAttr(r.id)}">
        <div class="family-sidebar-heading"><div><p class="eyebrow">${escapeHTML(parts[r.time_of_day]||"Routine")}</p>
        <h3>${escapeHTML(r.title)}</h3><p class="muted">${escapeHTML(r.assignee_name)}${r.notes?" · "+escapeHTML(r.notes):""}</p></div>${controls}</div>
-       ${checklist}</article>`;
+       <p class="muted">Streak: ${Number(r.streak||0)} scheduled days (last 120 days)</p>${checklist}${reviewStatus}<div class="form-actions">${exception}${review}</div></article>`;
    }).join("");
  }
  async function load(){
@@ -115,7 +121,7 @@
    }
    const payload={title:field("title").value.trim(),notes:field("notes").value.trim(),
      assigned_to:field("assigned_to").value,time_of_day:field("time_of_day").value,
-     days_of_week:days,steps};
+     days_of_week:days,steps,requires_approval:field("requires_approval").checked};
    const submit=form.querySelector('[type="submit"]');submit.disabled=true;
    try{
      await api(id?"/api/routines/"+encodeURIComponent(id):"/api/routines",
@@ -125,6 +131,19 @@
    finally{submit.disabled=false}
  });
  $("#routine-list").addEventListener("click",async event=>{
+   const control=event.target.closest("[data-routine-control]");
+   if(control){
+     const action=control.dataset.routineControl,item=state.routines.find(r=>r.id===control.dataset.routineId);
+     if(!item)return;
+     const selected=activeDate();
+     let note="";
+     if(action==="approve"||action==="reject"){const value=prompt("Optional review note","");if(value===null)return;note=value}
+     else if(!confirm("Apply this change to the selected routine date?"))return;
+     control.disabled=true;
+     try{await api("/api/routines/"+encodeURIComponent(item.id)+"/occurrences/"+encodeURIComponent(selected)+"/control",{method:"PUT",body:JSON.stringify({action,note})});await load();status("Routine date updated.")}
+     catch(err){status(err.message)}finally{control.disabled=false}
+     return;
+   }
    const editButton=event.target.closest("[data-routine-edit]"),archive=event.target.closest("[data-routine-archive]");
    if(editButton){const item=state.routines.find(r=>r.id===editButton.dataset.routineEdit);if(item)edit(item);return}
    if(!archive)return;
