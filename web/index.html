@@ -1009,6 +1009,22 @@
                 <div><span>Account type</span><strong id="settings-account-role"></strong></div>
               </div>
             </article>
+            <section class="panel stack" id="personal-export-panel">
+              <h3>Download my data</h3><p class="muted">Choose the records belonging to your account. Your export excludes passwords, integration keys, and other household members’ private records. This is not a household restore backup.</p>
+              <form id="personal-export-form" class="stack">
+                <div class="family-choice-grid">
+                  <label><input type="checkbox" name="section" value="profile" checked> Profile and preferences</label>
+                  <label><input type="checkbox" name="section" value="calendar"> My calendar records</label>
+                  <label><input type="checkbox" name="section" value="busy"> Private busy time</label>
+                  <label><input type="checkbox" name="section" value="packages"> My packages</label>
+                  <label><input type="checkbox" name="section" value="shopping"> My shopping lists</label>
+                  <label><input type="checkbox" name="section" value="work"> My tasks, chores and routines</label>
+                  <label><input type="checkbox" name="section" value="rewards"> My rewards and allowances</label>
+                </div>
+                <div class="form-actions"><button class="button secondary" type="submit">Download selected records</button></div>
+                <p id="personal-export-status" role="status" aria-live="polite"></p>
+              </form>
+            </section>
             <section class="panel stack">
               <h3>Private busy time</h3>
               <p class="muted">Reserve time when you aren't available. Other household members see only that the time is busy, never your label or notes.</p>
@@ -1323,6 +1339,7 @@
 <script src="/meals.js?v=2.0.2-recipecove-meals" defer></script>
 <script src="/recipecove-admin.js?v=1" defer></script>
 <script src="/record-attachments.js?v=2.0.2" defer></script>
+<script src="/personal-export.js?v=2.0.2" defer></script>
 <script src="/family-care.js?v=2.0.2-family-care" defer></script>
 <script src="/family-appearance.js?v=2.0.2-family-appearance" defer></script>
 <script src="/notification-preferences.js?v=2.0.2-user-alerts" defer></script>

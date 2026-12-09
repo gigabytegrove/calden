@@ -95,6 +95,7 @@ func New(cfg Config) http.Handler {
     mux.Handle("GET /api/me/notification-preferences", s.auth(http.HandlerFunc(s.getPersonalNotificationPreferences)))
     mux.Handle("PUT /api/me/notification-preferences", s.auth(http.HandlerFunc(s.savePersonalNotificationPreferences)))
 	mux.Handle("GET /api/me/dashboard", s.auth(http.HandlerFunc(s.getDashboardPreferences)))
+    mux.Handle("POST /api/me/export", s.auth(http.HandlerFunc(s.exportPersonalRecords)))
 	mux.Handle("PUT /api/me/dashboard", s.auth(http.HandlerFunc(s.saveDashboardPreferences)))
 	mux.Handle("PUT /api/me/week-start", s.auth(http.HandlerFunc(s.savePersonalWeekStart)))
 	mux.Handle("PUT /api/me/confirmation-preferences", s.auth(http.HandlerFunc(s.updateConfirmationPreference)))
