@@ -1129,7 +1129,7 @@ function renderAgenda(){
     return [e.title,e.location,e.notes,e.calendar_name,...(e.assignees||[]).map(a=>a.display_name)].join(" ").toLowerCase().includes(query);
   }).sort((a,b)=>eventStartDate(a)-eventStartDate(b));
   $("#event-count").textContent=`${events.length} event${events.length===1?"":"s"}`;
-  $("#events").innerHTML=events.length?events.map(eventCard).join(""):'<div class="empty-state"><strong>No matching events</strong><span>Add an event or change your filters.</span></div>';
+  $("#events").innerHTML=events.length?events.map((event,index)=>{const date=eventStartDate(event);const heading=index===0||!sameDay(date,eventStartDate(events[index-1]))?`<h3 class="v2-agenda-day">${escapeHTML(formatDate(date,{weekday:"long",month:"long",day:"numeric",year:"numeric"}))}</h3>`:"";return heading+eventCard(event)}).join(""):'<div class="empty-state"><strong>No matching events</strong><span>Add an event or change your filters.</span></div>';
   $("#events").querySelectorAll("[data-event-key]").forEach(el=>el.addEventListener("click",()=>{
     const ev=findEventByKey(el.dataset.eventKey);if(ev)openEventDetails(ev);
   }));
@@ -1535,11 +1535,11 @@ async function loadRegisteredDevices(){
   }catch(err){status.textContent="Could not load registered devices: "+err.message}
 }
 function activateSettingsTab(tab,writeURL=false){
-  if(!["general","calendar","optional-features","account","integrations","updates","backups","devices"].includes(tab))tab="calendar";
+  if(!["general","calendar","alerts","optional-features","account","integrations","updates","backups","devices"].includes(tab))tab="calendar";
   if(["general","optional-features","integrations","updates","backups"].includes(tab)&&state.me?.role!=="admin")tab="calendar";
   state.settingsTab=tab;
   if(writeURL&&state.currentPage==="settings")history.pushState({calden:true},"",caldenPageURL("settings"));
-  $$(".settings-nav-item").forEach(button=>button.classList.toggle("active",button.dataset.settingsTab===tab));
+  $$(".settings-nav-item").forEach(button=>{const active=button.dataset.settingsTab===tab;button.classList.toggle("active",active);if(active)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current")});
   $$("[data-settings-pane]").forEach(pane=>pane.classList.toggle("hidden",pane.dataset.settingsPane!==tab));
   if(tab==="account")loadPrivateBusyTime();
   if(tab==="integrations"){loadMonita();setGoogleImportFile(state.googleImportFile)}
@@ -2159,7 +2159,7 @@ function startUpdatePolling(){
 function setSetupStep(step){
   state.setupStep=Math.max(0,Math.min(3,step));
   $$(".setup-step").forEach(s=>s.classList.toggle("hidden",Number(s.dataset.step)!==state.setupStep));
-  $$(".setup-dot").forEach(d=>d.classList.toggle("active",Number(d.dataset.dot)<=state.setupStep));
+  $$(".setup-dot").forEach(d=>{const n=Number(d.dataset.dot);d.classList.toggle("active",n<=state.setupStep);if(n===state.setupStep)d.setAttribute("aria-current","step");else d.removeAttribute("aria-current")});
   $("#setup-back").classList.toggle("hidden",state.setupStep===0);$("#setup-next").classList.toggle("hidden",state.setupStep===3);$("#setup-finish").classList.toggle("hidden",state.setupStep!==3);
   if(state.setupStep===3)updateSetupSummary();
 }

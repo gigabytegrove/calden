@@ -3,27 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#f7f8fb">
+  <meta name="theme-color" content="#0d4f95">
   <meta name="calden-version" content="2.0.0">
   <link rel="icon" type="image/svg+xml" href="/assets/calden-icon.svg">
   
   <title>Calden</title>
   <link rel="stylesheet" href="/styles.css?v=2.0.0">
 <link rel="stylesheet" href="/calden-v2.css?v=2.0.0">
+<link rel="stylesheet" href="/calden-v2-pages.css?v=2.0.0">
 </head>
 <body class="bg-slate-50 text-slate-900">
 <div id="auth" class="auth-shell">
   <main id="auth-card" class="auth-card shadow-xl shadow-slate-900/5">
     <div class="auth-brand-panel">
       <div class="calden-brand-lockup"><img class="calden-official-mark" src="/assets/calden-logo.svg" alt="Calden"></div>
-      <div class="auth-brand-fallback"><strong>Calden</strong><span>Your family calendar.</span></div>
+      <div class="auth-brand-fallback"><strong>Calden</strong><span>Your family calendar.</span></div><div class="v2-auth-intro"><h2>One place for family life.</h2><p>Keep your household on the same page.</p><ul><li><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>Family schedules</li><li><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6m-6 4h6m-6 4h4"/></svg>Bills and due dates</li><li><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 10 9-5m-9 5-9-5m9 5v10M7.5 4.5l9 5"/></svg>Deliveries</li><li><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3v7m4-7v7M6 10v11M3 10h6m9-7v18m0-18c-5 2-5 10 0 11"/></svg>Meals and shopping</li></ul></div>
     </div>
+    <div class="v2-auth-content">
     <div id="boot-status" class="boot-status" role="status">Starting Calden…</div>
 
     <form id="setup-form" class="setup-wizard hidden" novalidate>
       <div class="setup-progress" aria-label="Setup progress">
-        <span class="setup-dot active" data-dot="0"></span><span class="setup-dot" data-dot="1"></span>
-        <span class="setup-dot" data-dot="2"></span><span class="setup-dot" data-dot="3"></span>
+        <span class="setup-dot active" data-dot="0"><span>1</span><small>Household</small></span><span class="setup-dot" data-dot="1"><span>2</span><small>Your account</small></span>
+        <span class="setup-dot" data-dot="2"><span>3</span><small>Calendars</small></span><span class="setup-dot" data-dot="3"><span>4</span><small>Review</small></span>
       </div>
       <section class="setup-step" data-step="0">
         <p class="eyebrow">Welcome to Calden</p><h1>Set up your family calendar</h1>
@@ -70,12 +72,13 @@
     </form>
 
     <form id="login-form" class="stack hidden">
-      <h1>Welcome back</h1>
+      <h1>Welcome back</h1><p class="muted">Sign in to your family calendar.</p>
       <label>Username<input name="username" autocomplete="username" required></label>
       <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
       <button type="submit" class="button">Sign in</button>
     </form>
-    <p id="auth-error" class="error"></p>
+    <p id="auth-error" class="error" role="alert"></p>
+    </div>
   </main>
 </div>
 
@@ -99,8 +102,8 @@
     </header>
 
     <section id="page-dashboard" class="app-page hidden family-page">
-      <div class="page-header"><div><p class="eyebrow">Your family, your way</p><h2>My home</h2>
-        <p class="muted">Your upcoming plans and the things that matter to you.</p></div>
+      <div class="page-header"><div><span class="v2-page-glyph"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v11h-7v-7h-4v7H3z"/></svg></span><div class="v2-page-title"><p class="eyebrow">Your family, your way</p><h2>My home</h2>
+        <p class="muted">Your upcoming plans and the things that matter to you.</p></div></div>
         <button id="dashboard-customize" class="button secondary" type="button" aria-expanded="false">Customize my home</button></div>
       <div id="dashboard-config" class="panel stack hidden">
         <h3>My home layout</h3>
@@ -118,9 +121,9 @@
     </section>
 
     <section id="page-meals" class="app-page hidden family-page">
-      <div class="page-header"><div><p class="eyebrow">Your family kitchen</p><h2>Meal planning</h2>
+      <div class="page-header"><div><span class="v2-page-glyph"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3v7m4-7v7M6 10v11M3 10h6m9-7v18m0-18c-5 2-5 10 0 11"/></svg></span><div class="v2-page-title"><p class="eyebrow">Your family kitchen</p><h2>Meal planning</h2>
         <p class="muted">Plan meals together with RecipeCove. Changes saved here appear in RecipeCove, and changes made there appear here on refresh.</p>
-      </div><button type="button" class="button secondary" id="meals-refresh">Refresh</button></div>
+      </div></div><button type="button" class="button secondary" id="meals-refresh">Refresh</button></div>
       <p id="meals-status" class="status-line" role="status" aria-live="polite"></p>
       <div class="family-meals-layout">
         <section class="panel stack" aria-label="Meal schedule">
@@ -154,8 +157,8 @@
     </section>
 
     <section id="page-shopping" class="app-page hidden family-page">
-      <div class="page-header"><div><p class="eyebrow">Household essentials</p><h2>Shopping &amp; supplies</h2>
-        <p class="muted">Keep track of what you need, what is in the cart, and what is already purchased.</p></div>
+      <div class="page-header"><div><span class="v2-page-glyph"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2 11h12l2-8H6m4 13h.01M18 20h.01"/></svg></span><div class="v2-page-title"><p class="eyebrow">Household essentials</p><h2>Shopping &amp; supplies</h2>
+        <p class="muted">Keep track of what you need, what is in the cart, and what is already purchased.</p></div></div>
         <button type="button" class="button" id="shopping-new-list">+ New list</button></div>
       <p id="shopping-status" class="status-line" role="status"></p>
       <div class="family-shopping-layout">
@@ -201,8 +204,8 @@
     </section>
 
     <section id="page-routines" class="app-page hidden family-page">
-      <div class="page-header"><div><p class="eyebrow">Everyday moments</p><h2>Family routines</h2>
-        <p class="muted">Morning checklists, bedtime routines, and the little things that keep the day moving.</p></div>
+      <div class="page-header"><div><span class="v2-page-glyph"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 7 2 2 4-4m3 2h9M3 17l2 2 4-4m3 2h9"/></svg></span><div class="v2-page-title"><p class="eyebrow">Everyday moments</p><h2>Family routines</h2>
+        <p class="muted">Morning checklists, bedtime routines, and the little things that keep the day moving.</p></div></div>
         <button class="button hidden" id="routine-new" type="button">+ New routine</button>
       </div>
       <div class="routine-toolbar panel">
@@ -212,7 +215,8 @@
         <span id="routine-progress-summary" class="muted" role="status"></span>
       </div>
       <p id="routine-status" class="status-line" role="status" aria-live="polite"></p>
-      <form id="routine-form" class="panel stack hidden">
+      <div class="v2-task-workspace"><section class="v2-module-main"><h3>Checklists</h3><div id="routine-list" class="routine-cards" aria-live="polite"></div>
+    </section><form id="routine-form" class="panel stack hidden">
         <div class="family-sidebar-heading"><h3 id="routine-form-heading">New routine</h3>
           <button type="button" class="button secondary compact" id="routine-cancel">Cancel</button></div>
         <input type="hidden" name="id">
@@ -241,12 +245,11 @@
         <div id="routine-edit-steps" class="routine-edit-steps"></div>
         <div class="form-actions"><button class="button" type="submit">Save routine</button></div>
       </form>
-      <div id="routine-list" class="routine-cards" aria-live="polite"></div>
-    </section>
+      </div></section>
 
 
     <section id="page-school" class="app-page hidden family-page family-care-page" data-care-kind="school">
-      <div class="page-header"><div><p class="eyebrow">Family organizer</p><h2>School</h2><p class="muted">Students, academic terms, important school dates.</p></div>
+      <div class="page-header"><div><span class="v2-page-glyph"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5L2 9Zm4 3v5c4 3 8 3 12 0v-5M22 9v8"/></svg></span><div class="v2-page-title"><p class="eyebrow">Family organizer</p><h2>School</h2><p class="muted">Students, academic terms, important school dates.</p></div></div>
       <button type="button" class="button" data-care-new-subject>Add student</button></div>
       <p class="status-line" role="status" data-care-status></p>
       <div class="family-shopping-layout">
@@ -306,7 +309,7 @@
 
 
     <section id="page-maintenance" class="app-page hidden family-page family-care-page" data-care-kind="maintenance">
-      <div class="page-header"><div><p class="eyebrow">Family organizer</p><h2>Home upkeep</h2><p class="muted">Equipment, service history, recurring maintenance.</p></div>
+      <div class="page-header"><div><span class="v2-page-glyph"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 7a7 7 0 0 1-9 8L5 22l-3-3 7-7A7 7 0 0 1 17 3l-4 4 4 4 4-4Z"/></svg></span><div class="v2-page-title"><p class="eyebrow">Family organizer</p><h2>Home upkeep</h2><p class="muted">Equipment, service history, recurring maintenance.</p></div></div>
       <button type="button" class="button" data-care-new-subject>Add asset</button></div>
       <p class="status-line" role="status" data-care-status></p>
       <div class="family-shopping-layout">
@@ -358,7 +361,7 @@
 
 
     <section id="page-pets" class="app-page hidden family-page family-care-page" data-care-kind="pets">
-      <div class="page-header"><div><p class="eyebrow">Family organizer</p><h2>Pets</h2><p class="muted">Pet profiles, veterinary and care schedules.</p></div>
+      <div class="page-header"><div><span class="v2-page-glyph"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 13c-3-4-8 1-6 4 2 2 4 2 6 2s4 0 6-2c2-3-3-8-6-4ZM5 9v.01M9 5v.01M15 5v.01M19 9v.01"/></svg></span><div class="v2-page-title"><p class="eyebrow">Family organizer</p><h2>Pets</h2><p class="muted">Pet profiles, veterinary and care schedules.</p></div></div>
       <button type="button" class="button" data-care-new-subject>Add pet</button></div>
       <p class="status-line" role="status" data-care-status></p>
       <div class="family-shopping-layout">
@@ -410,7 +413,7 @@
 
     <section id="page-packages" class="app-page hidden packages-page">
       <div class="page-header">
-        <div><h2>Package Tracking</h2><p class="muted">Keep deliveries on your calendar. Packages are private unless you share them.</p></div>
+        <div><span class="v2-page-glyph"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 10 9-5m-9 5-9-5m9 5v10M7.5 4.5l9 5"/></svg></span><div class="v2-page-title"><h2>Package Tracking</h2><p class="muted">Keep deliveries on your calendar. Packages are private unless you share them.</p></div></div>
         <div class="package-head-actions">
           <button type="button" class="button secondary" id="packages-refresh">Refresh list</button>
           <button type="button" class="button secondary" id="packages-import-open">Import email</button>
@@ -418,13 +421,13 @@
         </div>
       </div>
       <div class="package-totals" id="packages-summary" aria-label="Package totals"></div>
-      <div class="package-toolbar">
+      <div class="v2-package-workspace"><aside class="v2-module-rail"><h3>Filter deliveries</h3><div class="package-toolbar">
         <label>Status <select id="packages-filter"><option value="active">Incoming</option><option value="all">All</option><option value="delivered">Delivered</option></select></label>
         <label>Search <input id="packages-search" type="search" placeholder="Package, carrier or tracking number"></label>
       </div>
-      <p id="packages-status" class="status-line" role="status" aria-live="polite"></p>
+      </aside><section class="v2-module-main" aria-label="Delivery list"><h3>Deliveries</h3><p id="packages-status" class="status-line" role="status" aria-live="polite"></p>
       <div id="packages-list" class="package-list" aria-live="polite"></div>
-      <p class="muted package-disclaimer">Carrier tracking links open the carrier's own website. Status is manually maintained unless supplied by an imported email or an authorized tracking connection; Calden does not impersonate a carrier.</p>
+      </section></div><p class="muted package-disclaimer">Carrier tracking links open the carrier's own website. Status is manually maintained unless supplied by an imported email or an authorized tracking connection; Calden does not impersonate a carrier.</p>
     </section>
 
     <section id="page-calendar" class="app-page"><div class="v2-calendar-layout"><aside class="v2-filters" aria-label="Calendar filters"><div id="v2-mini-calendar"></div><section class="v2-filter-section"><h3>Household members</h3><div id="v2-people"></div></section><section class="v2-filter-section"><h3>Calendars</h3><div id="calendar-strip" class="calendar-strip" aria-label="Visible calendars"></div></section><section class="v2-filter-section"><h3>Find an event</h3><div class="calendar-filterbar">
@@ -438,7 +441,7 @@
 
     <section id="page-bills" class="app-page hidden">
       <div class="page-header">
-        <div><p class="eyebrow">Household bills</p><h2>Bill Pay</h2><p class="muted">See what is due this month, who is handling it, what has been paid, and who actually paid it. Calden tracks household bill status without becoming a banking app.</p></div>
+        <div><span class="v2-page-glyph"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6m-6 4h6m-6 4h4"/></svg></span><div class="v2-page-title"><p class="eyebrow">Household bills</p><h2>Bill Pay</h2><p class="muted">See what is due this month, who is handling it, what has been paid, and who actually paid it. Calden tracks household bill status without becoming a banking app.</p></div></div>
         <button id="add-bill" class="button" type="button">+ Add bill</button>
       </div>
       <div class="bill-month-toolbar">
@@ -450,26 +453,25 @@
         </div>
       </div>
       <div id="bill-summary" class="bill-summary"></div>
-      <div class="bill-breakdown-grid">
+      <div class="v2-bill-workspace"><section class="panel bill-schedule">
+        <div class="bill-section-head"><div><h3>Due this month</h3><p class="muted">Amounts marked with ~ are estimates for bills that can vary.</p></div><span id="bill-count"></span></div>
+        <div id="bill-list" class="bill-list"></div>
+      </section><aside class="v2-bill-insights" aria-label="Bill breakdowns"><h3>Monthly breakdown</h3><div class="bill-breakdown-grid">
         <section class="panel bill-breakdown"><div class="bill-section-head"><div><h3>By person</h3><p class="muted">Expected responsibility for the month.</p></div></div><div id="bill-by-person"></div></section>
         <section class="panel bill-breakdown"><div class="bill-section-head"><div><h3>By bill calendar</h3><p class="muted">Expected costs across the bill calendars you can see.</p></div></div><div id="bill-by-calendar"></div></section>
         <section class="panel bill-breakdown"><div class="bill-section-head"><div><h3>Paid by person</h3><p class="muted">What each person actually paid this month, regardless of who was assigned.</p></div></div><div id="bill-paid-by-person"></div></section>
       </div>
-      <section class="panel bill-schedule">
-        <div class="bill-section-head"><div><h3>Due this month</h3><p class="muted">Amounts marked with ~ are estimates for bills that can vary.</p></div><span id="bill-count"></span></div>
-        <div id="bill-list" class="bill-list"></div>
-      </section>
+      </aside></div>
     </section>
 
     <section id="page-agenda" class="app-page hidden">
-      <div class="page-header"><div><p class="eyebrow">Everything in order</p><h2>Agenda</h2></div>
-        <div class="agenda-tools"><input id="agenda-search" type="search" placeholder="Search events and bills" aria-label="Search agenda"><select id="agenda-calendar" aria-label="Agenda calendar"><option value="">All calendars</option></select><select id="agenda-kind" aria-label="Agenda type"><option value="all">All types</option><option value="events">Events only</option><option value="bills">Bills only</option></select><select id="agenda-range" aria-label="Agenda timeframe"><option value="7">Next 7 days</option><option value="14">Next 14 days</option><option value="30" selected>Next 30 days</option><option value="90">Next 90 days</option></select><span id="event-count"></span></div></div>
-      <div id="events" class="events"></div>
-    </section>
+      <div class="page-header"><div><span class="v2-page-glyph"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg></span><div class="v2-page-title"><p class="eyebrow">Everything in order</p><h2>Agenda</h2></div></div>
+        <div id="v2-agenda-event-slot"></div></div><div class="v2-agenda-workspace"><aside class="v2-module-rail"><h3>Find an event</h3><div class="agenda-tools"><input id="agenda-search" type="search" placeholder="Search events and bills" aria-label="Search agenda"><select id="agenda-calendar" aria-label="Agenda calendar"><option value="">All calendars</option></select><select id="agenda-kind" aria-label="Agenda type"><option value="all">All types</option><option value="events">Events only</option><option value="bills">Bills only</option></select><select id="agenda-range" aria-label="Agenda timeframe"><option value="7">Next 7 days</option><option value="14">Next 14 days</option><option value="30" selected>Next 30 days</option><option value="90">Next 90 days</option></select><span id="event-count"></span></div></aside><section class="v2-module-main" aria-label="Upcoming events"><div id="events" class="events"></div>
+    </section></div></section>
 
     <section id="page-rewards" class="app-page hidden family-page">
-      <div class="page-header"><div><p class="eyebrow">Family motivation</p><h2>Rewards &amp; allowances</h2>
-        <p class="muted">Recognize completed chores, save points for rewards, and track allowances owed or paid.</p></div>
+      <div class="page-header"><div><span class="v2-page-glyph"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M2 9h20M12 9v12M12 9C8 9 5 7 7 4s5 1 5 5Zm0 0c4 0 7-2 5-5s-5 1-5 5Z"/></svg></span><div class="v2-page-title"><p class="eyebrow">Family motivation</p><h2>Rewards &amp; allowances</h2>
+        <p class="muted">Recognize completed chores, save points for rewards, and track allowances owed or paid.</p></div></div>
         <button type="button" class="button secondary compact" id="rewards-refresh">Refresh</button>
       </div>
       <p id="rewards-status" class="status-line" role="status" aria-live="polite"></p>
@@ -548,17 +550,17 @@
     </section>
 
     <section id="page-chores" class="app-page hidden">
-      <div class="page-header"><div><p class="eyebrow">Household responsibilities</p><h2 id="chore-page-title">Tasks &amp; Chores</h2>
-      <p class="muted">Know what's due, who is responsible, and what's completed.</p></div>
+      <div class="page-header"><div><span class="v2-page-glyph"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 7 2 2 4-4m3 2h9M3 17l2 2 4-4m3 2h9"/></svg></span><div class="v2-page-title"><p class="eyebrow">Household responsibilities</p><h2 id="chore-page-title">Tasks &amp; Chores</h2>
+      <p class="muted">Know what's due, who is responsible, and what's completed.</p></div></div>
       <button id="chore-add" class="button chore-manager" type="button">+ Add chore</button></div>
       <div id="chore-summary" class="chore-summary"></div>
-      <div class="chore-controls"><label>Show <select id="chore-filter"><option value="all">All</option>
+      <div class="v2-task-workspace"><section class="v2-module-main"><h3>Household tasks</h3><div class="chore-controls"><label>Show <select id="chore-filter"><option value="all">All</option>
       <option value="mine">Assigned to me</option><option value="open">Not finished</option>
       <option value="done">Completed</option></select></label>
       <button type="button" id="chore-refresh" class="button secondary compact">Refresh</button></div>
       <div id="chore-list" class="chore-list"></div>
       <p id="chore-status" class="status-line"></p>
-      <section id="chore-editor-panel" class="panel stack hidden">
+      </section><section id="chore-editor-panel" class="panel stack hidden">
         <h3 id="chore-editor-heading">Add chore</h3>
         <form id="chore-form" class="stack">
           <input type="hidden" name="id">
@@ -578,12 +580,12 @@
           <p id="chore-form-status" class="status-line"></p>
         </form>
       </section>
-    </section>
+    </div></section>
 
     <section id="page-people" class="app-page hidden admin-only">
-      <div class="page-header"><div><p class="eyebrow">Family members</p><h2>People</h2><p class="muted">Manage sign-in access, roles, passwords, and who events can be assigned to.</p></div></div>
+      <div class="page-header"><div><span class="v2-page-glyph"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2m6-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm9 4a4 4 0 0 1 3 4v2m-4-18a4 4 0 0 1 0 8"/></svg></span><div class="v2-page-title"><p class="eyebrow">Family members</p><h2>People</h2><p class="muted">Manage sign-in access, roles, passwords, and who events can be assigned to.</p></div></div></div>
       <div class="management-layout">
-        <div id="people-list" class="card-list"></div>
+        <section class="v2-record-list"><h3>Household members</h3><div id="people-list" class="card-list"></div></section>
         <form id="person-form" class="panel stack">
           <input type="hidden" name="user_id">
           <div><p class="eyebrow" id="person-form-eyebrow">New person</p><h3 id="person-form-title">Add a family member</h3></div>
@@ -636,9 +638,9 @@
     </section>
 
     <section id="page-calendars" class="app-page hidden calendar-manager">
-      <div class="page-header"><div><p class="eyebrow">Schedule organization</p><h2>Calendars</h2><p class="muted">Calendars organize schedules, control event color, and decide who can see or change their events.</p></div></div>
+      <div class="page-header"><div><span class="v2-page-glyph"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg></span><div class="v2-page-title"><p class="eyebrow">Schedule organization</p><h2>Calendars</h2><p class="muted">Calendars organize schedules, control event color, and decide who can see or change their events.</p></div></div></div>
       <div class="management-layout">
-        <div id="calendar-list" class="card-list"></div>
+        <section class="v2-record-list"><h3>Your calendars</h3><div id="calendar-list" class="card-list"></div></section>
         <form id="calendar-form" class="panel stack">
           <input type="hidden" name="calendar_id">
           <div><p class="eyebrow" id="calendar-form-eyebrow">New calendar</p><h3 id="calendar-form-title">Create a calendar</h3></div>
@@ -670,9 +672,9 @@
     </section>
 
     <section id="page-categories" class="app-page hidden calendar-manager">
-      <div class="page-header"><div><p class="eyebrow">Event types</p><h2>Categories</h2><p class="muted">Categories describe what an event is and make filtering easier. The calendar still controls the event color.</p></div></div>
+      <div class="page-header"><div><span class="v2-page-glyph"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 8-8h7v7l-8 8L4 12Zm11-4h.01"/></svg></span><div class="v2-page-title"><p class="eyebrow">Event types</p><h2>Categories</h2><p class="muted">Categories describe what an event is and make filtering easier. The calendar still controls the event color.</p></div></div></div>
       <div class="management-layout">
-        <div id="category-list" class="card-list"></div>
+        <section class="v2-record-list"><h3>Event categories</h3><div id="category-list" class="card-list"></div></section>
         <form id="category-form" class="panel stack">
           <input type="hidden" name="category_id">
           <div><p class="eyebrow" id="category-form-eyebrow">New category</p><h3 id="category-form-title">Create a category</h3></div>
@@ -687,7 +689,7 @@
 
     <section id="page-notifications" class="app-page hidden">
       <div class="page-header">
-        <div><p class="eyebrow">Inbox and reminders</p><h2>Notifications</h2><p class="muted">New event assignments show up here immediately. Events with nobody assigned notify everyone who can see that calendar.</p></div>
+        <div><span class="v2-page-glyph"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg></span><div class="v2-page-title"><p class="eyebrow">Inbox and reminders</p><h2>Notifications</h2><p class="muted">New event assignments show up here immediately. Events with nobody assigned notify everyone who can see that calendar.</p></div></div>
         <div class="notification-tools">
           <button id="enable-browser-notifications" type="button" class="button secondary compact hidden">Enable browser alerts</button>
           <select id="notification-kind-filter" aria-label="Reminder type">
@@ -699,7 +701,7 @@
         </div>
       </div>
 
-      <section class="panel notification-inbox">
+      <div class="v2-notification-workspace"><section class="panel notification-inbox">
         <div class="notification-schedule-head">
           <div><h3>Recent alerts</h3><p class="muted">Assignment and whole-family alerts created when events are added in Calden.</p></div>
           <div class="notification-inbox-actions"><span id="notification-unread-count"></span><button id="mark-notifications-read" type="button" class="button secondary compact">Mark all read</button></div>
@@ -707,40 +709,40 @@
         <div id="notification-inbox-list" class="notification-inbox-list"></div>
       </section>
 
-      <div id="notification-summary" class="notification-summary"></div>
+      <section class="v2-reminder-side" aria-label="Reminder overview"><div id="notification-summary" class="notification-summary"></div>
       <div class="panel notification-schedule">
         <div class="notification-schedule-head"><div><h3>Scheduled reminders</h3><p class="muted">Upcoming reminder deliveries from the events currently on your calendars.</p></div><div class="notification-inbox-actions"><span id="notification-count"></span><button id="create-scheduled-reminder" class="button secondary compact" type="button">Schedule reminder</button></div></div>
         <div id="scheduled-reminders" class="scheduled-reminders"></div>
       </div>
-    </section>
+    </section></div></section>
 
 
 
 
     <section id="page-activity" class="app-page hidden admin-only">
       <div class="page-header">
-        <div><p class="eyebrow">Change history</p><h2>Activity</h2><p class="muted">A persistent record of schedule, account, integration, and system changes.</p></div>
+        <div><span class="v2-page-glyph"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div class="v2-page-title"><p class="eyebrow">Change history</p><h2>Activity</h2><p class="muted">A persistent record of schedule, account, integration, and system changes.</p></div></div>
         <div class="agenda-tools">
           <select id="activity-filter" aria-label="Filter activity"><option value="">All activity</option><option value="event">Events</option><option value="calendar">Calendars</option><option value="category">Categories</option><option value="user">People</option><option value="settings">Settings</option><option value="integration">Integrations</option><option value="update">Updates</option></select>
           <button id="refresh-activity" class="button secondary compact" type="button">Refresh</button>
         </div>
       </div>
-      <div id="activity-list" class="activity-timeline"></div>
+      <section class="v2-module-main v2-activity-main"><h3>Household history</h3><div id="activity-list" class="activity-timeline"></div></section>
     </section>
 
     <section id="page-settings" class="app-page hidden">
-      <div class="page-header"><div><p class="eyebrow">Calden preferences</p><h2>Settings</h2><p class="muted">Control the household, your calendar workspace, and your account from one place.</p></div></div>
+      <div class="page-header"><div><span class="v2-page-glyph"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m12 2 2 3 4-1 2 4-2 3 2 3-2 4-4-1-2 4-2-4-4 1-2-4 2-3-2-3 2-4 4 1z"/></svg></span><div class="v2-page-title"><p class="eyebrow">Calden preferences</p><h2>Settings</h2><p class="muted">Control the household, your calendar workspace, and your account from one place.</p></div></div></div>
       <div class="settings-workspace">
         <nav class="settings-nav" aria-label="Settings sections">
-          <button type="button" class="settings-nav-item active admin-settings" data-settings-tab="general"><strong>Household</strong><span>Name, time zone, week layout</span></button>
-          <button type="button" class="settings-nav-item" data-settings-tab="calendar"><strong>Calendar & display</strong><span>Defaults and this browser</span></button>
-          <button type="button" class="settings-nav-item" data-settings-tab="alerts"><strong>My reminders</strong><span>Delivery and quiet hours</span></button>
-          <button type="button" class="settings-nav-item admin-settings" data-settings-tab="optional-features"><strong>Optional Features</strong><span>Turn household features on or off</span></button>
-          <button type="button" class="settings-nav-item admin-settings" data-settings-tab="integrations"><strong>Integrations</strong><span>Connected services</span></button>
-          <button type="button" class="settings-nav-item admin-settings" data-settings-tab="updates"><strong>Updates</strong><span>Versions and maintenance</span></button>
-          <button type="button" class="settings-nav-item admin-settings" data-settings-tab="backups"><strong>Backups & Restore</strong><span>Backup and recovery</span></button>
-          <button type="button" class="settings-nav-item" data-settings-tab="devices"><strong>My devices</strong><span>Registered phones and browsers</span></button>
-          <button type="button" class="settings-nav-item" data-settings-tab="account"><strong>Your account</strong><span>Profile image and sign-in details</span></button>
+          <button type="button" class="settings-nav-item active admin-settings" data-settings-tab="general"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v11h-7v-7h-4v7H3z"/></svg><span class="v2-setting-label"><strong>Household</strong><span>Name, time zone, week layout</span></span></button>
+          <button type="button" class="settings-nav-item" data-settings-tab="calendar"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg><span class="v2-setting-label"><strong>Calendar & display</strong><span>Defaults and this browser</span></span></button>
+          <button type="button" class="settings-nav-item" data-settings-tab="alerts"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg><span class="v2-setting-label"><strong>My reminders</strong><span>Delivery and quiet hours</span></span></button>
+          <button type="button" class="settings-nav-item admin-settings" data-settings-tab="optional-features"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 7 2 2 4-4m3 2h9M3 17l2 2 4-4m3 2h9"/></svg><span class="v2-setting-label"><strong>Optional Features</strong><span>Turn household features on or off</span></span></button>
+          <button type="button" class="settings-nav-item admin-settings" data-settings-tab="integrations"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-2 2m3 5a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l2-2"/></svg><span class="v2-setting-label"><strong>Integrations</strong><span>Connected services</span></span></button>
+          <button type="button" class="settings-nav-item admin-settings" data-settings-tab="updates"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-5 5 5-5 5 5M5 21h14"/></svg><span class="v2-setting-label"><strong>Updates</strong><span>Versions and maintenance</span></span></button>
+          <button type="button" class="settings-nav-item admin-settings" data-settings-tab="backups"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16v13H4V7Zm3-4h10v4H7V3Zm2 9h6"/></svg><span class="v2-setting-label"><strong>Backups & Restore</strong><span>Backup and recovery</span></span></button>
+          <button type="button" class="settings-nav-item" data-settings-tab="devices"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg><span class="v2-setting-label"><strong>My devices</strong><span>Registered phones and browsers</span></span></button>
+          <button type="button" class="settings-nav-item" data-settings-tab="account"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2m6-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm9 4a4 4 0 0 1 3 4v2m-4-18a4 4 0 0 1 0 8"/></svg><span class="v2-setting-label"><strong>Your account</strong><span>Profile image and sign-in details</span></span></button>
         </nav>
         <div class="settings-content">
           <section class="settings-pane hidden" data-settings-pane="devices">
@@ -1032,13 +1034,13 @@
   </div>
 </dialog>
 
-<dialog id="event-dialog">
+<dialog id="event-dialog" aria-labelledby="event-dialog-title">
   <form id="event-form" class="event-editor">
-    <div class="dialog-head"><div><p class="eyebrow">Schedule</p><h2 id="event-dialog-title">Add event</h2></div><button type="button" class="icon-button" data-close-event>×</button></div>
+    <div class="dialog-head"><div><p class="eyebrow">Schedule</p><h2 id="event-dialog-title">Add event</h2></div><button type="button" class="icon-button" data-close-event aria-label="Close event editor">×</button></div>
     <div id="series-scope-note" class="series-scope-note hidden"></div>
     <input type="hidden" name="event_id">
     <div class="event-editor-grid">
-      <div class="stack">
+      <div class="stack v2-editor-main"><h3 class="v2-editor-heading"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg> Event information</h3>
         <label>Event name<input name="title" required maxlength="200" placeholder="Electric bill"></label>
         <div class="two">
           <label>Calendar<select name="calendar_id" id="calendar-select" required></select></label>
@@ -1105,7 +1107,7 @@
         <label>Notes<textarea name="notes" rows="4" maxlength="5000" placeholder="Optional"></textarea></label>
       </div>
       <div class="stack reminder-panel">
-        <div><h3>Reminders</h3><p class="muted">Add as many personal or household reminders as this event needs.</p></div>
+        <div><h3><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg> Reminders</h3><p class="muted">Add as many personal or household reminders as this event needs.</p></div>
         <section class="reminder-group">
           <div class="reminder-group-head"><div><strong>Personal reminders</strong><span>Delivered to assigned people on their phone.</span></div><button id="add-personal-reminder" type="button" class="button secondary compact">+ Add</button></div>
           <div id="personal-reminders-list" class="reminder-list"></div>
@@ -1121,7 +1123,7 @@
   </form>
 </dialog>
 
-<dialog id="bill-payment-dialog" class="scope-dialog bill-payment-shell">
+<dialog id="bill-payment-dialog" class="scope-dialog bill-payment-shell" aria-labelledby="bill-payment-title">
   <form id="bill-payment-form" class="scope-dialog-body bill-payment-dialog">
     <div class="bill-payment-heading">
       <div><p class="eyebrow">Bill activity</p><h2 id="bill-payment-title">Record payment</h2><p id="bill-payment-copy" class="muted"></p></div>
@@ -1176,7 +1178,7 @@
   </form>
 </dialog>
 
-<dialog id="recurrence-scope-dialog" class="scope-dialog">
+<dialog id="recurrence-scope-dialog" class="scope-dialog" aria-labelledby="scope-dialog-title">
   <div class="scope-dialog-body">
     <p class="eyebrow">Repeating event</p>
     <h2 id="scope-dialog-title">Edit repeating event</h2>
@@ -1190,7 +1192,7 @@
   </div>
 </dialog>
 
-<dialog id="calendar-delete-dialog" class="scope-dialog">
+<dialog id="calendar-delete-dialog" class="scope-dialog" aria-label="Confirm calendar deletion">
   <form id="calendar-delete-form" class="scope-dialog-body destructive-confirmation">
     <p class="eyebrow">Permanent deletion</p>
     <h2>Delete calendar and all events?</h2>
@@ -1212,7 +1214,7 @@
 </dialog>
 
 
-<dialog id="package-dialog" class="package-dialog">
+<dialog id="package-dialog" class="package-dialog" aria-labelledby="package-form-heading">
   <form id="package-form" class="package-form stack">
     <div class="package-dialog-head"><div><h2 id="package-form-heading">Add package</h2><p class="muted">Only the owner can edit or archive this shipment.</p></div><button type="button" class="button secondary compact" data-close-package aria-label="Close package editor">Close</button></div>
     <input type="hidden" name="id">
@@ -1238,7 +1240,7 @@
   </form>
 </dialog>
 
-<dialog id="package-email-dialog" class="package-dialog">
+<dialog id="package-email-dialog" class="package-dialog" aria-label="Import shipping emails">
   <div class="package-form stack">
     <div class="package-dialog-head"><div><h2>Import shipping emails</h2><p class="muted">No carrier account passwords are required.</p></div><button type="button" class="button secondary compact" data-close-package-email>Close</button></div>
     <form id="package-email-form" class="stack">
