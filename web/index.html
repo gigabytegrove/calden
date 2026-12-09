@@ -862,6 +862,17 @@
           </section>
         </section>
 
+        <section class="panel integration-card" aria-labelledby="cove-admin-title">
+          <div class="integration-card-head"><div class="integration-card-copy"><h3 id="cove-admin-title">RecipeCove</h3><p>Connect the household meal planner to its authoritative recipe and meal-plan server.</p></div></div>
+          <form id="cove-admin-form" class="stack integration-form">
+            <label>Configuration source<select name="mode"><option value="deployment">Deployment environment</option><option value="managed">Manage in Calden</option><option value="disabled">Disabled</option></select></label>
+            <label>RecipeCove origin<input name="origin" type="url" maxlength="512" placeholder="https://recipes.example.com"></label>
+            <label>Integration key<input name="key" type="password" maxlength="256" autocomplete="new-password" placeholder="fnk_ integration key"></label>
+            <p class="muted">The key is encrypted on the Calden server and never returned to the browser. A changed origin requires a new key. Managed connections are verified before saving.</p>
+            <div class="form-actions"><button class="button" type="submit">Save RecipeCove</button><button class="button secondary" type="button" id="cove-admin-test">Test connection</button><button class="button secondary" type="button" id="cove-admin-refresh">Refresh</button></div>
+            <p id="cove-admin-status" class="status-line" role="status" aria-live="polite"></p>
+          </form>
+        </section>
         <section class="panel integration-card monita-integration-card">
           <div class="integration-card-head">
             <div class="integration-icon">M</div>
@@ -1295,6 +1306,7 @@
 <script src="/rewards.js?v=2.0.0-family-rewards" defer></script>
 <script src="/children.js?v=2.0.0-family-children" defer></script>
 <script src="/meals.js?v=2.0.0-recipecove-meals" defer></script>
+<script src="/recipecove-admin.js?v=1" defer></script>
 <script src="/family-care.js?v=2.0.0-family-care" defer></script>
 <script src="/family-appearance.js?v=2.0.0-family-appearance" defer></script>
 <script src="/notification-preferences.js?v=2.0.0-user-alerts" defer></script>

@@ -1542,7 +1542,7 @@ function activateSettingsTab(tab,writeURL=false){
   $$(".settings-nav-item").forEach(button=>{const active=button.dataset.settingsTab===tab;button.classList.toggle("active",active);if(active)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current")});
   $$("[data-settings-pane]").forEach(pane=>pane.classList.toggle("hidden",pane.dataset.settingsPane!==tab));
   if(tab==="account")loadPrivateBusyTime();
-  if(tab==="integrations"){loadMonita();setGoogleImportFile(state.googleImportFile)}
+  if(tab==="integrations"){loadMonita();window.caldenCoveAdmin?.load();setGoogleImportFile(state.googleImportFile)}
   if(tab==="updates")loadUpdater();
   if(tab==="backups")loadBackups();
   if(tab==="devices")loadRegisteredDevices();

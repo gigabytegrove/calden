@@ -124,3 +124,12 @@ func TestRecipeCoveRejectsUnsafeConfiguration(t *testing.T){
   if _,_,err:=recipeCoveConfig();err==nil{t.Errorf("accepted invalid origin %q",origin)}
  }
 }
+
+func TestRecipeCoveManagedCredentialDomainSeparation(t *testing.T){
+ master:=[]byte(strings.Repeat("x",32))
+ if string(coveMaster(master))==string(master)||len(coveMaster(master))!=32{t.Fatal("invalid derived key")}
+ if coveMaster([]byte("short"))!=nil{t.Fatal("short master accepted")}
+}
+func TestRecipeCoveConfigRejectsForcedQuery(t *testing.T){
+ if _,_,err:=validateRecipeCoveConfig("https://recipes.example.com?","fnk_test");err==nil{t.Fatal("forced query accepted")}
+}

@@ -15,13 +15,17 @@ import (
 )
 
 // RecipeCove owns the meal records. Calden never duplicates them in its database.
-// Credentials are injected by the deployment, never shared with browser clients.
+// Credentials remain server-side; deployment configuration is the default.
 func recipeCoveConfig() (string,string,error){
  origin:=strings.TrimSpace(os.Getenv("RECIPECOVE_URL"))
  key:=strings.TrimSpace(os.Getenv("RECIPECOVE_SYNC_KEY"))
+ return validateRecipeCoveConfig(origin,key)
+}
+func validateRecipeCoveConfig(origin,key string)(string,string,error){
+ origin=strings.TrimSpace(origin);key=strings.TrimSpace(key)
  if origin==""||key=="" {return "","",errors.New("RecipeCove integration is not configured")}
  u,err:=url.Parse(origin)
- if err!=nil||u.Host==""||u.User!=nil||u.RawQuery!=""||u.Fragment!=""||(u.Path!=""&&u.Path!="/"){
+ if err!=nil||u.Hostname()==""||u.User!=nil||u.RawQuery!=""||u.ForceQuery||u.Fragment!=""||(u.Path!=""&&u.Path!="/"){
   return "","",errors.New("Invalid RecipeCove origin")
  }
  if u.Scheme!="https" && !(u.Scheme=="http"&&os.Getenv("RECIPECOVE_ALLOW_HTTP")=="true"){
@@ -36,6 +40,14 @@ func recipeCoveConfig() (string,string,error){
 func recipeCoveProxy(w http.ResponseWriter,r *http.Request,method,route string,payload []byte){
  origin,key,err:=recipeCoveConfig()
  if err!=nil {writeError(w,503,err.Error());return}
+ recipeCoveProxyConfigured(w,r,origin,key,method,route,payload)
+}
+func (s *server) coveProxy(w http.ResponseWriter,r *http.Request,method,route string,payload []byte){
+ origin,key,err:=s.effectiveRecipeCoveConfig(r.Context())
+ if err!=nil {writeError(w,503,"RecipeCove integration is not configured or unavailable");return}
+ recipeCoveProxyConfigured(w,r,origin,key,method,route,payload)
+}
+func recipeCoveProxyConfigured(w http.ResponseWriter,r *http.Request,origin,key,method,route string,payload []byte){
  ctx,cancel:=context.WithTimeout(r.Context(),9*time.Second)
  defer cancel()
  req,err:=http.NewRequestWithContext(ctx,method,origin+"/api/v2/integrations/calden"+route,bytes.NewReader(payload))
@@ -97,12 +109,12 @@ func allowCoveUser(w http.ResponseWriter,r *http.Request)bool{
 }
 func (s *server) coveStatus(w http.ResponseWriter,r *http.Request){
  if !allowCoveUser(w,r){return}
- _,_,err:=recipeCoveConfig()
+ _,_,err:=s.effectiveRecipeCoveConfig(r.Context())
  writeJSON(w,200,map[string]any{"configured":err==nil,"source":"RecipeCove"})
 }
 func (s *server) coveRecipes(w http.ResponseWriter,r *http.Request){
  if !allowCoveUser(w,r){return}
- recipeCoveProxy(w,r,"GET","/recipes",nil)
+ s.coveProxy(w,r,"GET","/recipes",nil)
 }
 func (s *server) coveMeals(w http.ResponseWriter,r *http.Request){
  if !allowCoveUser(w,r){return}
@@ -112,7 +124,7 @@ func (s *server) coveMeals(w http.ResponseWriter,r *http.Request){
  if e1!=nil||e2!=nil||d2.Before(d1)||d2.Sub(d1)>92*24*time.Hour{
   writeError(w,400,"Choose a valid range of up to 93 days");return
  }
- recipeCoveProxy(w,r,"GET","/meal-plan?start="+url.QueryEscape(from)+"&end="+url.QueryEscape(to),nil)
+ s.coveProxy(w,r,"GET","/meal-plan?start="+url.QueryEscape(from)+"&end="+url.QueryEscape(to),nil)
 }
 func (s *server) coveSaveMeal(w http.ResponseWriter,r *http.Request){
  if !allowCoveUser(w,r){return}
@@ -128,11 +140,11 @@ func (s *server) coveSaveMeal(w http.ResponseWriter,r *http.Request){
  }
  payload,err:=json.Marshal(in)
  if err!=nil{writeError(w,400,"Could not prepare meal");return}
- recipeCoveProxy(w,r,r.Method,route,payload)
+ s.coveProxy(w,r,r.Method,route,payload)
 }
 func (s *server) coveDeleteMeal(w http.ResponseWriter,r *http.Request){
  if !allowCoveUser(w,r){return}
  id,err:=strconv.ParseInt(r.PathValue("id"),10,64)
  if err!=nil||id<1{writeError(w,400,"Invalid meal");return}
- recipeCoveProxy(w,r,"DELETE","/meal-plan/"+strconv.FormatInt(id,10),nil)
+ s.coveProxy(w,r,"DELETE","/meal-plan/"+strconv.FormatInt(id,10),nil)
 }
