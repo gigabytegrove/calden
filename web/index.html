@@ -1252,6 +1252,19 @@
   </form>
 </dialog>
 
+<dialog id="record-attachments-dialog" class="package-dialog" aria-labelledby="record-attachments-title">
+  <div class="package-form stack">
+    <div class="package-dialog-head"><h2 id="record-attachments-title">Attachments</h2><button type="button" class="button secondary compact" id="record-attachments-close">Close</button></div>
+    <p id="record-attachments-status" role="status" aria-live="polite"></p>
+    <div id="record-attachments-list" class="stack"></div>
+    <form id="record-attachments-form" class="stack">
+      <label>Photo or document<input type="file" name="file" accept="image/jpeg,image/png,image/webp,application/pdf" required></label>
+      <p class="muted">JPEG, PNG, WebP or PDF. Up to 10 MB per file; 10 files per occurrence.</p>
+      <div class="form-actions"><button class="button" type="submit">Attach file</button></div>
+    </form>
+  </div>
+</dialog>
+
 <dialog id="package-email-dialog" class="package-dialog" aria-label="Import shipping emails">
   <div class="package-form stack">
     <div class="package-dialog-head"><div><h2>Import shipping emails</h2><p class="muted">No carrier account passwords are required.</p></div><button type="button" class="button secondary compact" data-close-package-email>Close</button></div>
@@ -1308,6 +1321,7 @@
 <script src="/children.js?v=2.0.2-family-children" defer></script>
 <script src="/meals.js?v=2.0.2-recipecove-meals" defer></script>
 <script src="/recipecove-admin.js?v=1" defer></script>
+<script src="/record-attachments.js?v=2.0.2" defer></script>
 <script src="/family-care.js?v=2.0.2-family-care" defer></script>
 <script src="/family-appearance.js?v=2.0.2-family-appearance" defer></script>
 <script src="/notification-preferences.js?v=2.0.2-user-alerts" defer></script>

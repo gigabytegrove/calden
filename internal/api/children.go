@@ -63,6 +63,8 @@ func childRequestModule(method,path string)string{
  if method=="GET"&&(path=="/api/calendars"||path=="/api/categories"||path=="/api/events"){return "calendar"}
  if (method=="GET"&&path=="/api/events/confirmations"){return "calendar"}
  if method=="GET"&&path=="/api/chores"{return "work"}
+ if (len(parts)==6||len(parts)==7)&&parts[0]=="api"&&parts[1]=="chores"&&parts[3]=="evidence"&&
+    (method=="GET"||(method=="POST"&&len(parts)==6)||(method=="DELETE"&&len(parts)==7)){return "chores"}
  if method=="PUT"&&strings.HasPrefix(path,"/api/chores/")&&strings.HasSuffix(path,"/status"){return "work"}
  if method=="GET"&&path=="/api/routines"{return "routines"}
  if method=="PUT"&&strings.HasPrefix(path,"/api/routines/")&&strings.HasSuffix(path,"/status"){return "routines"}

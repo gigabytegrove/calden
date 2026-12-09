@@ -3052,7 +3052,7 @@ function renderChores(){
       const editable=manage||p.id===mine;
       const owner=state.users.find(u=>u.id===p.id)||{display_name:p.name,avatar_url:p.avatar_url,initials:p.initials};
       const progress=editable?`<select aria-label="Progress for ${escapeAttr(owner.display_name||p.name)}" data-chore-status="${escapeAttr(t.id)}" data-chore-person="${escapeAttr(p.id)}" data-chore-date="${escapeAttr(t.occurrence_date||t.due_date)}"><option value="pending" ${p.status==="pending"?"selected":""}>Pending</option><option value="in_progress" ${p.status==="in_progress"?"selected":""}>In progress</option><option value="done" ${p.status==="done"?"selected":""}>Done</option></select>`:`<span>${p.status==="done"?"Done":p.status==="in_progress"?"In progress":"Pending"}</span>`;
-      return `<div class="chore-assignee-progress"><i class="avatar">${avatarMarkup(owner)}</i><strong>${escapeHTML(owner.display_name||p.name||"Household member")}</strong>${progress}</div>`;
+      return `<div class="chore-assignee-progress"><i class="avatar">${avatarMarkup(owner)}</i><strong>${escapeHTML(owner.display_name||p.name||"Household member")}</strong>${progress}${t.kind==="chore"&&editable?`<button type="button" class="button secondary compact" data-chore-evidence="${escapeAttr(t.id)}" data-person="${escapeAttr(p.id)}" data-date="${escapeAttr(t.occurrence_date||t.due_date)}">Evidence</button>`:""}</div>`;
     }).join("");
     const management=manage?`<div class="chore-actions"><button class="button secondary compact" data-chore-edit="${escapeAttr(t.id)}" type="button">Edit series</button><button class="button secondary compact" data-chore-delete="${escapeAttr(t.id)}" type="button">Delete series</button></div>`:"";
     return `<article class="panel chore-card ${overdue?"chore-overdue":""}"><div><h3>${escapeHTML(t.title)} <span class="chore-repeat-tag">${t.kind==="task"?"Task":"Chore"}</span></h3><p class="muted">${escapeHTML(t.notes||"")}</p><div class="chore-meta"><span>Due ${escapeHTML(date)}</span><span class="chore-repeat-tag">${labels[t.recurrence_rule]||"One time"}</span>${overdue?'<span class="chore-state">Overdue</span>':""}${state.settings?.rewards_enabled===true&&t.kind==="chore"&&t.reward_points>0?`<span class="chore-repeat-tag">${t.reward_points} points on approval</span>`:""}</div><div class="chore-assignee-list">${personRows}</div>${management}</div></article>`;
@@ -3114,6 +3114,11 @@ $("#chore-form").addEventListener("submit",async event=>{
   }catch(err){$("#chore-form-status").textContent=err.message}
 });
 $("#chore-list").addEventListener("click",async event=>{
+  const evidence=event.target.closest("[data-chore-evidence]");
+  if(evidence){
+    const path="/api/chores/"+encodeURIComponent(evidence.dataset.choreEvidence)+"/evidence/"+encodeURIComponent(evidence.dataset.person)+"/"+encodeURIComponent(evidence.dataset.date);
+    window.caldenRecordAttachments?.open(path,"Chore evidence · "+evidence.dataset.date,true);return;
+  }
   const edit=event.target.closest("[data-chore-edit]"),del=event.target.closest("[data-chore-delete]");
   if(edit){openChoreEditor(state.chores.find(t=>t.id===edit.dataset.choreEdit));return}
   if(del){

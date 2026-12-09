@@ -132,7 +132,7 @@
   el(kind,"history").innerHTML=s?(m.history.length?m.history.map(entry=>
    '<div class="rewards-item"><div><strong>'+esc(entry.title)+'</strong><small>'+esc(entry.date)+' · '+esc(entry.status)+
    ' · '+esc(entry.recorded_by_name)+'</small>'+(entry.note?'<span class="muted">'+esc(entry.note)+'</span>':"")+
-   '</div></div>').join(""):'<p class="family-widget-empty">No service or completion history yet.</p>'):"";
+   '</div>'+(kind!=="school"?'<button type="button" class="button secondary compact" data-care-attachments="'+attr(entry.item_id)+'" data-date="'+attr(entry.date)+'">Attachments</button>':"")+'</div>').join(""):'<p class="family-widget-empty">No service or completion history yet.</p>'):"";
  }
  async function detail(kind){
   const m=cache(kind),s=chosen(kind);
@@ -174,6 +174,11 @@
    if(button.hasAttribute("data-care-new-item"))itemForm(kind);
    if(button.dataset.careEditItem){
     const item=m.items.find(x=>x.id===button.dataset.careEditItem);if(item)itemForm(kind,item);
+   }
+   if(button.dataset.careAttachments){
+    const subject=chosen(kind);if(!subject)return;
+    const path=base(kind)+"/"+encodeURIComponent(subject.id)+"/items/"+encodeURIComponent(button.dataset.careAttachments)+"/occurrences/"+encodeURIComponent(button.dataset.date)+"/attachments";
+    window.caldenRecordAttachments?.open(path,"Care attachments · "+button.dataset.date,!!subject.can_manage);return;
    }
    if(button.dataset.careComplete||button.dataset.careSkip){
     const itemID=button.dataset.careComplete||button.dataset.careSkip;
