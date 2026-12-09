@@ -5,6 +5,7 @@ const {test}=require("node:test");
 const {JSDOM,VirtualConsole}=require("jsdom");
 const html=fs.readFileSync(path.resolve(__dirname,"../web/index.html"),"utf8");
 const script=fs.readFileSync(path.resolve(__dirname,"../web/app.js"),"utf8");
+const v2=fs.readFileSync(path.resolve(__dirname,"../web/calden-v2.js"),"utf8");
 const person={id:"00000000-0000-4000-8000-000000000001",display_name:"Test User",username:"test",initials:"TU",role:"admin",active:true};
 const settings={household_name:"Test",timezone:"America/New_York",week_start:"sunday",default_view:7};
 function fixture(url){
@@ -39,7 +40,7 @@ function fixture(url){
     const body=Object.hasOwn(results,name)?results[name]:[];
     return {ok:true,status:200,json:async()=>body};
   };
-  try{w.eval(script)}catch(error){errors.push(error.stack||String(error))}
+  try{w.eval(script+"\n"+v2)}catch(error){errors.push(error.stack||String(error))}
   return {dom,w,errors};
 }
 async function assertBoot(url,page){
@@ -52,6 +53,9 @@ async function assertBoot(url,page){
     assert.equal(document.getElementById("app").classList.contains("hidden"),false,
       document.getElementById("boot-status").textContent);
     assert.equal(document.getElementById("page-"+page).classList.contains("hidden"),false);
+    assert.equal(document.getElementById("app").dataset.page,page);
+    assert.ok(document.getElementById("v2-mini-calendar").querySelector("[data-v2-date]"));
+    assert.ok(document.querySelector(".v2-overview-content").textContent.includes("Today"));
     assert.equal(document.getElementById("boot-status").classList.contains("hidden"),true);
   }finally{instance.dom.window.close()}
 }

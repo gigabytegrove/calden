@@ -12,6 +12,7 @@ function sync(){
   const open=sidebar.classList.contains("open");
   id("mobile-menu").setAttribute("aria-expanded",String(open));id("v2-more").setAttribute("aria-expanded",String(open));
   id("v2-search").classList.toggle("hidden",!allowed("calendar"));
+  id("v2-mobile-unread").classList.toggle("hidden",!state.unreadNotifications);
   all(".view-switcher button").forEach(b=>b.setAttribute("aria-pressed",String(Number(b.dataset.days)===state.viewDays)));
 }
 function mini(){
@@ -50,11 +51,13 @@ id("v2-people").addEventListener("click",e=>{const b=e.target.closest("[data-v2-
 all(".v2-overview-content").forEach(el=>el.addEventListener("click",e=>{const b=e.target.closest("[data-v2-event]"),p=e.target.closest("[data-v2-package]"),link=e.target.closest("[data-v2-route]");if(b){const event=(state.v2TodayEvents||state.events).find(x=>eventKey(x)===b.dataset.v2Event);if(event)openEventDetails(event)}if(p)window.caldenPackages?.openPackage(p.dataset.v2Package);if(link&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();navigate(link.dataset.v2Route)}}));
 id("v2-more").addEventListener("click",()=>{sidebar.classList.toggle("open");sync()});
 id("mobile-menu").addEventListener("click",sync);
-id("v2-search").addEventListener("click",()=>{navigate("calendar");if(state.currentPage==="calendar")id("calendar-search").focus()});
+function searchCalendar(){navigate("calendar");if(state.currentPage==="calendar")id("calendar-search").focus()}
+id("v2-search").addEventListener("click",searchCalendar);
+id("v2-mobile-search").addEventListener("click",searchCalendar);
 document.addEventListener("click",e=>{if(!sidebar.contains(e.target)&&!e.target.closest("#v2-more")){sidebar.classList.remove("open");all(".v2-household,.v2-account").forEach(x=>x.open=false);sync()}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){const menu=document.activeElement?.closest(".v2-household,.v2-account");if(menu?.open){menu.open=false;menu.querySelector("summary").focus()}if(sidebar.classList.contains("open")){sidebar.classList.remove("open");id("v2-more").focus()}sync()}});
 function onNavigate(page){id("app").dataset.page=page;(page==="calendar"?id("v2-event-slot"):home).appendChild(id("new-event"));all(".v2-household,.v2-account").forEach(x=>x.open=false);sync()}
-const observer=new MutationObserver(sync);observer.observe(document.querySelector(".primary-nav"),{subtree:true,attributes:true,attributeFilter:["class"]});observer.observe(id("sidebar-avatar"),{childList:true,subtree:true});
+const observer=new MutationObserver(sync);observer.observe(document.querySelector(".primary-nav"),{subtree:true,attributes:true,attributeFilter:["class"]});observer.observe(id("sidebar-avatar"),{childList:true,subtree:true});observer.observe(id("notification-nav-badge"),{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});
 window.caldenV2={render,navigate:onNavigate};
 if(state.me){onNavigate(state.currentPage);render()}
 })();

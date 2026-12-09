@@ -294,7 +294,8 @@ async function reloadSharedData(){
   else {state.events=[];state.v2TodayEvents=[];state.v2TodayError=false;}
 }
 async function loadEvents(){
-  const from=startOfDay(addDays(state.anchorDate,-30)),to=addDays(from,365);
+  const anchorFrom=startOfDay(addDays(state.anchorDate,-30)),gridStart=calendarViewStart();
+  const from=gridStart<anchorFrom?gridStart:anchorFrom,to=addDays(from,365);
   state.events=await api(`/api/events?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`);
   const now=startOfDay(new Date()),first=addDays(now,-30),last=addDays(now,32);
   if(from<=first&&to>=last){state.v2TodayEvents=null;state.v2TodayError=false;}

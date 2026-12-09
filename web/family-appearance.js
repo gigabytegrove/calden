@@ -47,7 +47,8 @@
      }
      node.appendChild(title);
     }
-    title.textContent=module.label;
+    const standard={dashboard:"Today",bills:"Bills"};
+    title.textContent=module.label===defaults[module.module_id]?.[0]?(standard[module.module_id]||module.label):module.label;
    });
   }
   // Widget titles can reuse the same stable module IDs; user-specific order remains private.
