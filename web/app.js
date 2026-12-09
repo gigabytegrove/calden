@@ -32,7 +32,7 @@ const state={
   dashboard:null,shopping:{lists:[],items:[],listID:null},routines:[],rewards:null,routineDate:dateInputValue(new Date()),
   editingEvent:null,editingScope:"series",preserveRawRecurrence:false,editingCalendar:null,editingCategory:null,editingUser:null,
   setupStep:0,currentPage:"calendar",
-  viewDays:[1,7,14,30].includes(savedDays)?savedDays:7,
+  viewDays:[1,7,14,30].includes(savedDays)?savedDays:30,
   anchorDate:startOfDay(new Date()),
   hiddenCalendars:new Set(Array.isArray(savedHidden)?savedHidden:[]),
   filters:{category:"",person:"",query:""},
@@ -458,6 +458,9 @@ function navigate(page,load=true,writeURL=true){
     if(!permitted)page="dashboard";
   }
   state.currentPage=page;
+  $("#app").dataset.page=page;
+  (page==="calendar"?$("#calendar-event-action"):$("#page-event-action")).append($("#new-event"));
+  $(".household-menu").open=false;
   if(writeURL)history.pushState({calden:true},"",caldenPageURL(page));
   $$(".app-page").forEach(el=>el.classList.toggle("hidden",el.id!==`page-${page}`));
   $$("[data-page]").forEach(el=>el.classList.toggle("active",el.dataset.page===page));
@@ -519,6 +522,7 @@ function personChoice(u){
 
 function calendarViewStart(){
   const anchor=startOfDay(state.anchorDate);
+  if(state.viewDays===30)anchor.setDate(1);
   if(state.viewDays===1)return anchor;
   const firstDay=(state.me?.week_start||state.settings?.week_start)==="monday"?1:0;
   const offset=(anchor.getDay()-firstDay+7)%7;
@@ -946,13 +950,13 @@ function renderCalendar(){
   $("#calendar-strip").innerHTML=state.calendars.map(cal=>{
     const hidden=state.hiddenCalendars.has(cal.id);
     return `<button class="calendar-pill ${hidden?"calendar-hidden":""}" data-calendar-id="${cal.id}" aria-pressed="${!hidden}">
-      <span class="dot" style="--cal:${safeColor(cal.color)}"></span><span>${escapeHTML(cal.name)}</span>
+      <span class="dot" style="--cal:${safeColor(cal.color)}">${hidden?"":"✓"}</span><span>${escapeHTML(cal.name)}</span>
     </button>`;
   }).join("");
   renderCalendarFilters();
 
   const start=calendarViewStart(),end=addDays(start,state.viewDays-1);
-  label.textContent=state.viewDays===1
+  label.textContent=state.viewDays===30?formatDate(state.anchorDate,{month:"long",year:"numeric"}):state.viewDays===1
     ?formatDate(start,{weekday:"long",month:"long",day:"numeric",year:"numeric"})
     :`${formatDate(start,{month:"short",day:"numeric"})} – ${formatDate(end,{month:"short",day:"numeric",year:"numeric"})}`;
 
@@ -960,8 +964,44 @@ function renderCalendar(){
   host.className=`calendar-view view-${state.viewDays}`;
   host.innerHTML=state.viewDays<=7?renderTimeline(state.viewDays):renderDayGrid(state.viewDays);
   bindCalendarEvents();
+  renderCaldenOverview();
   scrollCalendarNearNow();
 }
+
+
+/* Calden's calendar-first workspace. All rows use existing authorized event data. */
+function renderCaldenOverview(){
+  const anchor=state.anchorDate,monthStart=new Date(anchor.getFullYear(),anchor.getMonth(),1);
+  const weekStart=(state.me?.week_start||state.settings?.week_start)==="monday"?1:0;
+  const start=addDays(monthStart,-((monthStart.getDay()-weekStart+7)%7));
+  const count=Math.ceil((monthStart.getDay()-weekStart+7)%7/7+new Date(anchor.getFullYear(),anchor.getMonth()+1,0).getDate()/7)*7;
+  const mini=$("#calden-mini-month");
+  mini.innerHTML='<div class="mini-month-header"><button type="button" data-mini-shift="-1" aria-label="Previous month">‹</button><strong>'+escapeHTML(formatDate(monthStart,{month:"short",year:"numeric"}))+'</strong><button type="button" data-mini-shift="1" aria-label="Next month">›</button></div><div class="mini-month-grid">'+Array.from({length:7},(_,i)=>'<span>'+escapeHTML(formatDate(addDays(start,i),{weekday:"short"}))+'</span>').join("")+Array.from({length:count},(_,i)=>{const d=addDays(start,i);return '<button type="button" data-mini-date="'+dateInputValue(d)+'" class="'+(sameDay(d,new Date())?'today ':'')+(d.getMonth()!==anchor.getMonth()?'outside':'')+'" aria-label="'+escapeAttr(formatDate(d,{weekday:"long",month:"long",day:"numeric",year:"numeric"}))+'" aria-pressed="'+sameDay(d,anchor)+'">'+d.getDate()+'</button>'}).join("")+'</div>';
+  const members=state.users.filter(u=>u.active!==false);
+  $("#calden-member-list").innerHTML='<button type="button" class="member-filter" data-member-filter="" aria-pressed="'+!state.filters.person+'"><span class="member-check">'+(!state.filters.person?'✓':'')+'</span><span>Everyone</span></button>'+members.map(u=>'<button type="button" class="member-filter" data-member-filter="'+escapeAttr(u.id)+'" aria-pressed="'+(state.filters.person===u.id)+'"><span class="member-check">'+((!state.filters.person||state.filters.person===u.id)?'✓':'')+'</span><span class="member-avatar">'+(u.avatar_url?'<img alt="" src="'+escapeAttr(u.avatar_url)+'">':escapeHTML(u.initials||u.display_name?.slice(0,2)||"?"))+'</span><span>'+escapeHTML(u.display_name)+'</span></button>').join("");
+  const now=new Date(),today=startOfDay(now),tomorrow=addDays(today,1);
+  $("#calden-today-date").textContent=formatDate(now,{weekday:"short",month:"short",day:"numeric",year:"numeric"});
+  const events=state.events.filter(e=>eventStartDate(e)<tomorrow&&eventEndDate(e)>today&&!isBillCalendar(e.calendar_id)).sort((a,b)=>eventStartDate(a)-eventStartDate(b));
+  const row=(e,bill)=>'<button type="button" class="overview-event" data-overview-event="'+escapeAttr(eventKey(e))+'" style="--event-accent:'+safeColor(e.calendar_color||e.color)+'"><span class="overview-time">'+escapeHTML(bill?formatDate(eventStartDate(e),{month:"short",day:"numeric"}):e.all_day?"All day":formatTime(eventStartDate(e)))+'</span><span class="overview-copy"><strong>'+escapeHTML(e.title)+'</strong><small>'+escapeHTML(bill?(billAmountLabel(e)||"Amount not set"):(e.location||e.calendar_name||""))+'</small>'+(!bill?avatarMini(e):"")+'</span></button>';
+  $("#calden-today-events").innerHTML=events.length?events.map(e=>row(e,false)).join(""):'<p class="muted">Nothing scheduled today.</p>';
+  const due=state.events.filter(e=>isBillCalendar(e.calendar_id)&&!["paid","cleared"].includes(billPaymentStatus(e))&&eventStartDate(e)<addDays(today,31)&&eventStartDate(e)>=addDays(today,-30)).sort((a,b)=>eventStartDate(a)-eventStartDate(b));
+  $("#calden-due-bills").innerHTML=due.length?due.slice(0,5).map(e=>row(e,true)).join(""):'<p class="muted">No outstanding bills in this period.</p>';
+  window.caldenPackages?.renderOverview();
+}
+$("#calden-mini-month").addEventListener("click",async event=>{
+  const b=event.target.closest("button");if(!b)return;
+  if(b.dataset.miniShift)state.anchorDate=new Date(state.anchorDate.getFullYear(),state.anchorDate.getMonth()+Number(b.dataset.miniShift),1);
+  else if(b.dataset.miniDate)state.anchorDate=calendarDate(b.dataset.miniDate);else return;
+  history.pushState({calden:true},"",caldenPageURL("calendar"));
+  try{await loadEvents();renderCalendar();renderAgenda()}catch(err){$("#calden-mini-month").setAttribute("aria-label","Unable to load calendar: "+err.message)}
+});
+$("#calden-member-list").addEventListener("click",event=>{
+  const b=event.target.closest("[data-member-filter]");if(!b)return;
+  state.filters.person=state.filters.person===b.dataset.memberFilter?"":b.dataset.memberFilter;renderCalendar();renderAgenda();
+});
+$(".calendar-overview").addEventListener("click",event=>{
+  const b=event.target.closest("[data-overview-event]");if(!b)return;const e=findEventByKey(b.dataset.overviewEvent);if(e)openEventDetails(e);
+});
 
 function layoutTimedEvents(events,day){
   const dayStart=startOfDay(day),dayEnd=addDays(dayStart,1);
@@ -1032,12 +1072,13 @@ function renderTimeline(days){
 function renderDayGrid(days){
   const start=calendarViewStart();
   const weekdayHeader=Array.from({length:7},(_,i)=>`<div>${formatDate(addDays(start,i),{weekday:"short"})}</div>`).join("");
-  const cells=Array.from({length:days},(_,i)=>{
+  const cellCount=days===30?Math.ceil((Math.round((Date.UTC(state.anchorDate.getFullYear(),state.anchorDate.getMonth()+1,1)-Date.UTC(start.getFullYear(),start.getMonth(),start.getDate()))/86400000))/7)*7:days;
+  const cells=Array.from({length:cellCount},(_,i)=>{
     const day=addDays(start,i),events=eventsForDay(day).sort((a,b)=>eventStartDate(a)-eventStartDate(b));
     const visible=events.slice(0,state.viewDays===30?5:7);
     const more=events.length-visible.length;
     const monthMarker=i===0||day.getDate()===1?`<span class="month-marker">${formatDate(day,{month:"short"})}</span>`:"";
-    return `<article class="day-cell ${sameDay(day,new Date())?"today":""} ${[0,6].includes(day.getDay())?"weekend":""}" data-date="${day.toISOString()}">
+    return `<article class="day-cell ${sameDay(day,new Date())?"today":""} ${[0,6].includes(day.getDay())?"weekend":""} ${days===30&&day.getMonth()!==state.anchorDate.getMonth()?"outside-month":""}" data-date="${day.toISOString()}">
       <header><span>${monthMarker}</span><strong>${day.getDate()}</strong><button type="button" class="day-add" data-add-date="${escapeAttr(day.toISOString())}" aria-label="Add event on ${escapeAttr(formatDate(day,{month:"long",day:"numeric"}))}">+</button></header>
       <div class="day-events">${visible.map(e=>calendarEventBlock(e,false)).join("")}${window.caldenPackages?.calendarForDay(day)||""}${more>0?`<span class="more-events">+${more} more</span>`:""}</div>
     </article>`;
@@ -2194,6 +2235,10 @@ $$("[data-page]").forEach(b=>{
   });
 });
 $("#mobile-menu").addEventListener("click",()=>$("#sidebar").classList.toggle("open"));
+$("#mobile-more").addEventListener("click",()=>$("#sidebar").classList.toggle("open"));
+$("#header-search").addEventListener("click",()=>{navigate("calendar");$(".calendar-advanced").open=true;$("#calendar-search").focus()});
+document.addEventListener("keydown",event=>{if(event.key==="Escape"){ $(".household-menu").open=false;$("#sidebar").classList.remove("open") }});
+
 $("#event-details-link").addEventListener("click",async()=>{
   const event=state.detailEvent;if(!event)return;
   const url=new URL(caldenEventURL(event),location.origin).href;
@@ -2233,8 +2278,8 @@ $$(".view-switcher button").forEach(b=>b.addEventListener("click",async()=>{
   history.pushState({calden:true},"",caldenPageURL("calendar"));
   await loadEvents();renderCalendar();renderAgenda();
 }));
-$("#calendar-prev").addEventListener("click",async()=>{state.anchorDate=addDays(state.anchorDate,-state.viewDays);history.pushState({calden:true},"",caldenPageURL("calendar"));await loadEvents();renderCalendar();renderAgenda()});
-$("#calendar-next").addEventListener("click",async()=>{state.anchorDate=addDays(state.anchorDate,state.viewDays);history.pushState({calden:true},"",caldenPageURL("calendar"));await loadEvents();renderCalendar();renderAgenda()});
+$("#calendar-prev").addEventListener("click",async()=>{state.anchorDate=state.viewDays===30?new Date(state.anchorDate.getFullYear(),state.anchorDate.getMonth()-1,1):addDays(state.anchorDate,-state.viewDays);history.pushState({calden:true},"",caldenPageURL("calendar"));await loadEvents();renderCalendar();renderAgenda()});
+$("#calendar-next").addEventListener("click",async()=>{state.anchorDate=state.viewDays===30?new Date(state.anchorDate.getFullYear(),state.anchorDate.getMonth()+1,1):addDays(state.anchorDate,state.viewDays);history.pushState({calden:true},"",caldenPageURL("calendar"));await loadEvents();renderCalendar();renderAgenda()});
 $("#calendar-today").addEventListener("click",async()=>{state.anchorDate=startOfDay(new Date());history.pushState({calden:true},"",caldenPageURL("calendar"));await loadEvents();renderCalendar();renderAgenda()});
 $("#calendar-category-filter").addEventListener("change",e=>{state.filters.category=e.target.value;renderCalendar();renderAgenda()});
 $("#calendar-person-filter").addEventListener("change",e=>{state.filters.person=e.target.value;renderCalendar();renderAgenda()});

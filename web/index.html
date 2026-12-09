@@ -79,30 +79,29 @@
 </div>
 
 <div id="app" class="app-shell hidden">
-  <aside class="sidebar bg-slate-950 text-slate-100 shadow-xl shadow-slate-950/10" id="sidebar">
+  <aside class="sidebar" id="sidebar">
     <div class="sidebar-brand">
       <div class="sidebar-logo-surface"><img class="calden-official-mark" src="/assets/calden-logo.svg" alt="Calden"></div>
     </div>
     <nav class="primary-nav" aria-label="Main navigation">
-      <a class="nav-item" data-page="dashboard" href="/dashboard">My home</a>
+      <a class="nav-item" data-page="dashboard" href="/dashboard">Today</a>
       <a class="nav-item active" data-page="calendar" href="/calendar">Calendar</a>
-      <a class="nav-item shopping-nav" data-page="shopping" href="/shopping">Shopping</a>
-      <a class="nav-item packages-nav hidden" data-page="packages" href="/packages">Packages</a>
-      <a class="nav-item" data-page="meals" href="/meals">Meal planning</a>
-      <a class="nav-item routines-nav hidden" data-page="routines" href="/routines">Routines</a>
-      <a class="nav-item rewards-nav hidden" data-page="rewards" href="/rewards">Rewards &amp; Allowances</a>
-      <a class="nav-item care-nav care-school-nav hidden" data-page="school" href="/school">School</a>
-      <a class="nav-item care-nav care-maintenance-nav hidden" data-page="maintenance" href="/maintenance">Home upkeep</a>
-      <a class="nav-item care-nav care-pets-nav hidden" data-page="pets" href="/pets">Pets</a>
       <a class="nav-item bill-nav hidden" data-page="bills" href="/bills">Bills</a>
-      <a class="nav-item agenda-nav" data-page="agenda" href="/agenda">Agenda</a>
-      <a class="nav-item chore-nav hidden" data-page="chores" href="/chores"><span class="nav-label">Tasks &amp; Chores</span></a>
-      <a class="nav-item admin-only" data-page="people" href="/people">People</a>
-      <a class="nav-item calendar-manager" data-page="calendars" href="/calendars">Calendars</a>
-      <a class="nav-item calendar-manager" data-page="categories" href="/categories">Categories</a>
-      <a class="nav-item" data-page="notifications" href="/notifications">Notifications<span id="notification-nav-badge" class="nav-badge hidden">0</span></a>
-      <a class="nav-item admin-only" data-page="activity" href="/activity">Activity</a>
-      <a class="nav-item" data-page="settings" href="/settings">Settings</a>
+      <a class="nav-item packages-nav hidden" data-page="packages" href="/packages">Packages</a>
+      <a class="nav-item" data-page="meals" href="/meals">Meals</a>
+      <details class="household-menu"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v11h-7v-7h-4v7H3V10Z"/></svg> Household <span aria-hidden="true">⌄</span></summary><div class="household-links"><a class="nav-item shopping-nav" data-page="shopping" href="/shopping">Shopping</a>
+<a class="nav-item routines-nav hidden" data-page="routines" href="/routines">Routines</a>
+<a class="nav-item rewards-nav hidden" data-page="rewards" href="/rewards">Rewards &amp; Allowances</a>
+<a class="nav-item care-nav care-school-nav hidden" data-page="school" href="/school">School</a>
+<a class="nav-item care-nav care-maintenance-nav hidden" data-page="maintenance" href="/maintenance">Home upkeep</a>
+<a class="nav-item care-nav care-pets-nav hidden" data-page="pets" href="/pets">Pets</a>
+<a class="nav-item agenda-nav" data-page="agenda" href="/agenda">Agenda</a>
+<a class="nav-item chore-nav hidden" data-page="chores" href="/chores"><span class="nav-label">Tasks &amp; Chores</span></a>
+<a class="nav-item admin-only" data-page="people" href="/people">People</a>
+<a class="nav-item calendar-manager" data-page="calendars" href="/calendars">Calendars</a>
+<a class="nav-item calendar-manager" data-page="categories" href="/categories">Categories</a>
+<a class="nav-item admin-only" data-page="activity" href="/activity">Activity</a></div></details>
+      <div class="calden-header-tools"><button type="button" id="header-search" class="header-icon" aria-label="Search calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button><a class="nav-item" data-page="notifications" href="/notifications">Notifications<span id="notification-nav-badge" class="nav-badge hidden">0</span></a><a class="nav-item" data-page="settings" href="/settings">Settings</a></div>
     </nav>
     <div class="sidebar-account">
       <div class="account-badge" id="sidebar-avatar">?</div>
@@ -112,10 +111,10 @@
   </aside>
 
   <main class="workspace">
-    <header class="workspace-topbar backdrop-blur-xl">
+    <header class="workspace-topbar">
       <button id="mobile-menu" class="icon-button mobile-only" type="button" aria-label="Open menu">☰</button>
       <div><p class="workspace-household" id="household-label"></p><h1 id="page-title">Calendar</h1></div>
-      <button id="new-event" class="button bg-blue-600 border-blue-600 hover:bg-blue-700 shadow-sm">+ Add event</button>
+      <div id="page-event-action"><button id="new-event" class="button" type="button">+ New event</button></div>
     </header>
 
     <section id="page-dashboard" class="app-page hidden family-page">
@@ -448,27 +447,34 @@
     </section>
 
     <section id="page-calendar" class="app-page">
-      <div class="calendar-toolbar">
-        <div class="date-nav">
-          <button id="calendar-prev" class="button secondary compact" type="button" aria-label="Previous period">‹</button>
-          <button id="calendar-today" class="button secondary compact" type="button">Today</button>
-          <button id="calendar-next" class="button secondary compact" type="button" aria-label="Next period">›</button>
-          <strong id="calendar-range-label"></strong>
+      <aside class="calendar-rail" aria-label="Calendar navigation and filters">
+        <div id="calden-mini-month"></div>
+        <section class="calendar-rail-group"><h3>Household members</h3><div id="calden-member-list"></div></section>
+        <section class="calendar-rail-group"><h3>Calendars</h3><div id="calendar-strip" class="calendar-strip" aria-label="Visible calendars"></div><label class="package-calendar-toggle hidden" id="packages-calendar-toggle"><input type="checkbox" id="packages-calendar-visible" checked> Package deliveries</label></section>
+        <a class="rail-settings" data-page="settings" href="/settings">⚙ Settings</a>
+      </aside>
+      <div class="calendar-main">
+        <div class="calendar-toolbar">
+          <div class="date-nav"><strong id="calendar-range-label"></strong><button id="calendar-prev" class="button secondary compact" type="button" aria-label="Previous period">‹</button><button id="calendar-next" class="button secondary compact" type="button" aria-label="Next period">›</button></div>
+          <div class="calendar-actions"><div class="view-switcher" role="group" aria-label="Calendar view">
+            <button type="button" data-days="30">Month</button><button type="button" data-days="7">Week</button><button type="button" data-days="1">Day</button><button type="button" data-days="14">14 days</button></div>
+            <a class="button secondary compact agenda-nav" data-page="agenda" href="/agenda">Agenda</a>
+            <button id="calendar-today" class="button secondary compact" type="button">Today</button><div id="calendar-event-action"></div>
+          </div>
         </div>
-        <div class="view-switcher" role="group" aria-label="Calendar view">
-          <button type="button" data-days="1">1 Day</button><button type="button" data-days="7">7 Day</button>
-          <button type="button" data-days="14">14 Day</button><button type="button" data-days="30">30 Day</button>
-        </div>
+        <details class="calendar-advanced"><summary>Search &amp; filters</summary><div class="calendar-filterbar">
+          <div class="filter-field"><span>Category</span><select id="calendar-category-filter"><option value="">All categories</option></select></div>
+          <div class="filter-field"><span>Person</span><select id="calendar-person-filter"><option value="">Everyone</option></select></div>
+          <label class="calendar-search"><span>Search</span><input id="calendar-search" type="search" placeholder="Find an event"></label>
+          <button id="clear-calendar-filters" class="button secondary compact hidden" type="button">Clear filters</button>
+        </div></details>
+        <div id="calendar-view" class="calendar-view"></div>
       </div>
-      <div id="calendar-strip" class="calendar-strip" aria-label="Visible calendars"></div>
-      <div class="calendar-filterbar">
-        <div class="filter-field"><span>Category</span><select id="calendar-category-filter"><option value="">All categories</option></select></div>
-        <div class="filter-field"><span>Person</span><select id="calendar-person-filter"><option value="">Everyone</option></select></div>
-        <label class="calendar-search"><span>Search</span><input id="calendar-search" type="search" placeholder="Find an event"></label>
-        <button id="clear-calendar-filters" class="button secondary compact hidden" type="button">Clear filters</button>
-        <label class="package-calendar-toggle hidden" id="packages-calendar-toggle"><input type="checkbox" id="packages-calendar-visible" checked> Package deliveries</label>
-      </div>
-      <div id="calendar-view" class="calendar-view"></div>
+      <aside class="calendar-overview" aria-label="Household overview">
+        <section class="overview-section"><h2>Today</h2><p id="calden-today-date" class="muted"></p><div id="calden-today-events"></div></section>
+        <section class="overview-section bill-nav hidden"><h2>Outstanding bills</h2><div id="calden-due-bills"></div><a data-page="bills" href="/bills">View bills</a></section>
+        <section class="overview-section packages-nav hidden"><h2>Incoming deliveries</h2><div id="calden-incoming-packages"></div><a data-page="packages" href="/packages">View packages</a></section>
+      </aside>
     </section>
 
     <section id="page-bills" class="app-page hidden">
@@ -1049,9 +1055,7 @@
     </section>
   </main>
 
-  <nav class="mobile-nav">
-    <a class="active" data-page="calendar" href="/calendar">Calendar</a><a class="bill-nav hidden" data-page="bills" href="/bills">Bills</a><a class="agenda-nav" data-page="agenda" href="/agenda">Agenda</a><a class="chore-nav hidden" data-page="chores" href="/chores">Chores</a><button id="nav-add" type="button">Add</button><a data-page="settings" href="/settings">Settings</a>
-  </nav>
+  <nav class="mobile-nav" aria-label="Mobile navigation"><a data-page="dashboard" href="/dashboard">Today</a><a class="active" data-page="calendar" href="/calendar">Calendar</a><a class="bill-nav hidden" data-page="bills" href="/bills">Bills</a><a class="packages-nav hidden" data-page="packages" href="/packages">Packages</a><button id="nav-add" type="button">Add</button><button id="mobile-more" type="button" aria-label="More household options">More</button></nav>
 </div>
 
 <dialog id="event-details-dialog" class="event-details-dialog" aria-labelledby="event-details-title">

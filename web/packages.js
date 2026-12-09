@@ -294,5 +294,12 @@
     localStorage.setItem("calden_packages_calendar",String(visible));
     renderCalendar();
   });
-  window.caldenPackages={load,render,renderNav,enter,onToggle,calendarForDay,bindCalendar};
+  function renderOverview(){
+    const host=$("#calden-incoming-packages");if(!host)return;
+    if(!enabled()){host.replaceChildren();return}
+    const active=shipments.filter(p=>p.status!=="delivered").sort((a,b)=>(a.expected_date||"9999").localeCompare(b.expected_date||"9999"));
+    host.innerHTML=active.length?active.slice(0,5).map(p=>'<button type="button" class="overview-delivery" data-overview-package="'+attr(p.id)+'"><span><strong>'+esc(p.label)+'</strong><small>'+esc(p.expected_date?"Expected "+p.expected_date:"Delivery date unknown")+'</small></span><span class="delivery-status">'+esc(labelStatus(p.status))+'</span></button>').join(""):'<p class="muted">No incoming deliveries.</p>';
+  }
+  $("#calden-incoming-packages").addEventListener("click",event=>{const b=event.target.closest("[data-overview-package]");if(b)openPackage(b.dataset.overviewPackage)});
+  window.caldenPackages={load,render,renderNav,enter,onToggle,calendarForDay,bindCalendar,renderOverview};
 })();
