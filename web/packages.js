@@ -294,5 +294,5 @@
     localStorage.setItem("calden_packages_calendar",String(visible));
     renderCalendar();
   });
-  window.caldenPackages={load,render,renderNav,enter,onToggle,calendarForDay,bindCalendar};
+  window.caldenPackages={load,render,renderNav,enter,onToggle,calendarForDay,bindCalendar,openPackage,overview(){return enabled()?shipments.filter(p=>p.status!=="delivered").slice().sort((a,b)=>(a.expected_date||"9999").localeCompare(b.expected_date||"9999")).map(p=>({id:p.id,label:p.label,date:p.expected_date,status:labelStatus(p.status)})):[]}};
 })();

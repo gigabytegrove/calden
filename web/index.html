@@ -4,11 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f7f8fb">
-  <meta name="calden-version" content="1.4.12">
+  <meta name="calden-version" content="2.0.0">
   <link rel="icon" type="image/svg+xml" href="/assets/calden-icon.svg">
   
   <title>Calden</title>
-  <link rel="stylesheet" href="/styles.css?v=1.4.12">
+  <link rel="stylesheet" href="/styles.css?v=2.0.0">
+<link rel="stylesheet" href="/calden-v2.css?v=2.0.0">
 </head>
 <body class="bg-slate-50 text-slate-900">
 <div id="auth" class="auth-shell">
@@ -83,39 +84,18 @@
     <div class="sidebar-brand">
       <div class="sidebar-logo-surface"><img class="calden-official-mark" src="/assets/calden-logo.svg" alt="Calden"></div>
     </div>
-    <nav class="primary-nav" aria-label="Main navigation">
-      <a class="nav-item" data-page="dashboard" href="/dashboard">My home</a>
-      <a class="nav-item active" data-page="calendar" href="/calendar">Calendar</a>
-      <a class="nav-item shopping-nav" data-page="shopping" href="/shopping">Shopping</a>
-      <a class="nav-item packages-nav hidden" data-page="packages" href="/packages">Packages</a>
-      <a class="nav-item" data-page="meals" href="/meals">Meal planning</a>
-      <a class="nav-item routines-nav hidden" data-page="routines" href="/routines">Routines</a>
-      <a class="nav-item rewards-nav hidden" data-page="rewards" href="/rewards">Rewards &amp; Allowances</a>
-      <a class="nav-item care-nav care-school-nav hidden" data-page="school" href="/school">School</a>
-      <a class="nav-item care-nav care-maintenance-nav hidden" data-page="maintenance" href="/maintenance">Home upkeep</a>
-      <a class="nav-item care-nav care-pets-nav hidden" data-page="pets" href="/pets">Pets</a>
-      <a class="nav-item bill-nav hidden" data-page="bills" href="/bills">Bills</a>
-      <a class="nav-item agenda-nav" data-page="agenda" href="/agenda">Agenda</a>
-      <a class="nav-item chore-nav hidden" data-page="chores" href="/chores"><span class="nav-label">Tasks &amp; Chores</span></a>
-      <a class="nav-item admin-only" data-page="people" href="/people">People</a>
-      <a class="nav-item calendar-manager" data-page="calendars" href="/calendars">Calendars</a>
-      <a class="nav-item calendar-manager" data-page="categories" href="/categories">Categories</a>
-      <a class="nav-item" data-page="notifications" href="/notifications">Notifications<span id="notification-nav-badge" class="nav-badge hidden">0</span></a>
-      <a class="nav-item admin-only" data-page="activity" href="/activity">Activity</a>
-      <a class="nav-item" data-page="settings" href="/settings">Settings</a>
-    </nav>
-    <div class="sidebar-account">
+    <nav class="primary-nav" aria-label="Main navigation"><a class="nav-item" data-page="dashboard" href="/dashboard"><span class="nav-icon"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v11h-7v-7h-4v7H3z"/></svg></span><span class="family-nav-label">Today</span></a><a class="nav-item active" data-page="calendar" href="/calendar"><span class="nav-icon"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg></span><span class="family-nav-label">Calendar</span></a><a class="nav-item bill-nav hidden" data-page="bills" href="/bills"><span class="nav-icon"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6m-6 4h6m-6 4h4"/></svg></span><span class="family-nav-label">Bills</span></a><a class="nav-item packages-nav hidden" data-page="packages" href="/packages"><span class="nav-icon"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 10 9-5m-9 5-9-5m9 5v10M7.5 4.5l9 5"/></svg></span><span class="family-nav-label">Packages</span></a><a class="nav-item" data-page="meals" href="/meals"><span class="nav-icon"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3v7m4-7v7M6 10v11M3 10h6m9-7v18m0-18c-5 2-5 10 0 11"/></svg></span><span class="family-nav-label">Meals</span></a><details class="v2-household"><summary><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v11h-7v-7h-4v7H3z"/></svg> Household</summary><div class="v2-menu"><a class="nav-item shopping-nav" data-page="shopping" href="/shopping">Shopping</a><a class="nav-item routines-nav hidden" data-page="routines" href="/routines">Routines</a><a class="nav-item rewards-nav hidden" data-page="rewards" href="/rewards">Rewards &amp; Allowances</a><a class="nav-item care-nav care-school-nav hidden" data-page="school" href="/school">School</a><a class="nav-item care-nav care-maintenance-nav hidden" data-page="maintenance" href="/maintenance">Home upkeep</a><a class="nav-item care-nav care-pets-nav hidden" data-page="pets" href="/pets">Pets</a><a class="nav-item agenda-nav" data-page="agenda" href="/agenda">Agenda</a><a class="nav-item chore-nav hidden" data-page="chores" href="/chores"><span class="nav-label">Tasks &amp; Chores</span></a><a class="nav-item admin-only" data-page="people" href="/people">People</a><a class="nav-item calendar-manager" data-page="calendars" href="/calendars">Calendars</a><a class="nav-item calendar-manager" data-page="categories" href="/categories">Categories</a><a class="nav-item admin-only" data-page="activity" href="/activity">Activity</a></div></details><div class="v2-tools"><button id="v2-search" class="v2-tool" type="button" aria-label="Search calendar"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button><a class="nav-item" data-page="notifications" href="/notifications" aria-label="Notifications"><span class="v2-tool-label">Notifications</span><span id="notification-nav-badge" class="nav-badge hidden">0</span></a><a class="nav-item" data-page="settings" href="/settings" aria-label="Settings"><span class="v2-tool-label">Settings</span></a></div></nav>
+    <details class="v2-account"><summary aria-label="Account"><span id="v2-account-avatar"></span></summary><div class="sidebar-account">
       <div class="account-badge" id="sidebar-avatar">?</div>
       <div class="account-copy"><strong id="sidebar-name"></strong><span id="sidebar-role"></span></div>
       <button id="logout" class="text-button" type="button">Sign out</button>
-    </div>
+    </div></details><button id="mobile-menu" class="v2-mobile-menu" type="button" aria-label="Open menu" aria-expanded="false"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h.01M12 12h.01M20 12h.01" stroke-width="3.5"/></svg></button>
   </aside>
 
   <main class="workspace">
     <header class="workspace-topbar backdrop-blur-xl">
-      <button id="mobile-menu" class="icon-button mobile-only" type="button" aria-label="Open menu">☰</button>
       <div><p class="workspace-household" id="household-label"></p><h1 id="page-title">Calendar</h1></div>
-      <button id="new-event" class="button bg-blue-600 border-blue-600 hover:bg-blue-700 shadow-sm">+ Add event</button>
+      <button id="new-event" class="button bg-blue-600 border-blue-600 hover:bg-blue-700 shadow-sm">+ New event</button>
     </header>
 
     <section id="page-dashboard" class="app-page hidden family-page">
@@ -134,7 +114,7 @@
         <button type="button" class="button secondary" id="dashboard-cancel">Cancel</button></div>
         <p id="dashboard-status" class="status-line" role="status"></p>
       </div>
-      <div id="dashboard-widgets" class="family-widgets" aria-live="polite"></div>
+      <div class="v2-today-home"><div class="v2-overview-content" aria-live="polite"></div><div class="v2-shortcuts"><a href="/bills" data-page="bills" data-v2-sync="bills"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6m-6 4h6m-6 4h4"/></svg><strong>Bills</strong><span>›</span></a><a href="/packages" data-page="packages" data-v2-sync="packages"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 10 9-5m-9 5-9-5m9 5v10M7.5 4.5l9 5"/></svg><strong>Packages</strong><span>›</span></a><a href="/meals" data-page="meals" data-v2-sync="meals"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3v7m4-7v7M6 10v11M3 10h6m9-7v18m0-18c-5 2-5 10 0 11"/></svg><strong>Meals</strong><span>›</span></a><a href="/chores" data-page="chores" data-v2-sync="chores"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v11h-7v-7h-4v7H3z"/></svg><strong>Household tasks</strong><span>›</span></a></div></div><div id="dashboard-widgets" class="family-widgets" aria-live="polite"></div>
     </section>
 
     <section id="page-meals" class="app-page hidden family-page">
@@ -447,29 +427,14 @@
       <p class="muted package-disclaimer">Carrier tracking links open the carrier's own website. Status is manually maintained unless supplied by an imported email or an authorized tracking connection; Calden does not impersonate a carrier.</p>
     </section>
 
-    <section id="page-calendar" class="app-page">
-      <div class="calendar-toolbar">
-        <div class="date-nav">
-          <button id="calendar-prev" class="button secondary compact" type="button" aria-label="Previous period">‹</button>
-          <button id="calendar-today" class="button secondary compact" type="button">Today</button>
-          <button id="calendar-next" class="button secondary compact" type="button" aria-label="Next period">›</button>
-          <strong id="calendar-range-label"></strong>
-        </div>
-        <div class="view-switcher" role="group" aria-label="Calendar view">
-          <button type="button" data-days="1">1 Day</button><button type="button" data-days="7">7 Day</button>
-          <button type="button" data-days="14">14 Day</button><button type="button" data-days="30">30 Day</button>
-        </div>
-      </div>
-      <div id="calendar-strip" class="calendar-strip" aria-label="Visible calendars"></div>
-      <div class="calendar-filterbar">
+    <section id="page-calendar" class="app-page"><div class="v2-calendar-layout"><aside class="v2-filters" aria-label="Calendar filters"><div id="v2-mini-calendar"></div><section class="v2-filter-section"><h3>Household members</h3><div id="v2-people"></div></section><section class="v2-filter-section"><h3>Calendars</h3><div id="calendar-strip" class="calendar-strip" aria-label="Visible calendars"></div></section><section class="v2-filter-section"><h3>Find an event</h3><div class="calendar-filterbar">
         <div class="filter-field"><span>Category</span><select id="calendar-category-filter"><option value="">All categories</option></select></div>
         <div class="filter-field"><span>Person</span><select id="calendar-person-filter"><option value="">Everyone</option></select></div>
         <label class="calendar-search"><span>Search</span><input id="calendar-search" type="search" placeholder="Find an event"></label>
         <button id="clear-calendar-filters" class="button secondary compact hidden" type="button">Clear filters</button>
         <label class="package-calendar-toggle hidden" id="packages-calendar-toggle"><input type="checkbox" id="packages-calendar-visible" checked> Package deliveries</label>
       </div>
-      <div id="calendar-view" class="calendar-view"></div>
-    </section>
+      </section><a class="v2-settings" href="/settings" data-page="settings"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m12 2 2 3 4-1 2 4-2 3 2 3-2 4-4-1-2 4-2-4-4 1-2-4 2-3-2-3 2-4 4 1z"/></svg> Settings</a></aside><div class="v2-main"><div class="calendar-toolbar"><div class="date-nav"><strong id="calendar-range-label"></strong><button id="calendar-prev" class="button secondary compact" type="button" aria-label="Previous period">‹</button><button id="calendar-next" class="button secondary compact" type="button" aria-label="Next period">›</button></div><div class="v2-toolbar-actions"><div class="view-switcher" role="group" aria-label="Calendar view"><button type="button" data-days="30">Month</button><button type="button" data-days="7">Week</button><button type="button" data-days="1">Day</button><button type="button" data-days="14">2 weeks</button></div><a class="button secondary compact agenda-nav" href="/agenda" data-page="agenda">Agenda</a><button id="calendar-today" class="button secondary compact" type="button">Today</button><span id="v2-event-slot"></span></div></div><div id="calendar-view" class="calendar-view"></div></div><aside class="v2-overview" aria-label="Today and upcoming"><div class="v2-overview-content" aria-live="polite"></div></aside></div></section>
 
     <section id="page-bills" class="app-page hidden">
       <div class="page-header">
@@ -927,7 +892,7 @@
               <label>Time zone<input name="timezone" required placeholder="America/New_York"></label>
               <div class="two">
                 <label>Week starts on<select name="week_start"><option value="sunday">Sunday</option><option value="monday">Monday</option></select></label>
-                <label>Default calendar view<select name="default_view"><option value="1">1 Day</option><option value="7">7 Day</option><option value="14">14 Day</option><option value="30">30 Day</option></select></label>
+                <label>Default calendar view<select name="default_view"><option value="1">1 Day</option><option value="7">7 Day</option><option value="14">14 Day</option><option value="30">Month</option></select></label>
               </div>
               <div class="form-actions"><span class="grow"></span><button type="submit" class="button">Save household settings</button></div>
               <p id="general-settings-status" class="status-line"></p>
@@ -1049,9 +1014,7 @@
     </section>
   </main>
 
-  <nav class="mobile-nav">
-    <a class="active" data-page="calendar" href="/calendar">Calendar</a><a class="bill-nav hidden" data-page="bills" href="/bills">Bills</a><a class="agenda-nav" data-page="agenda" href="/agenda">Agenda</a><a class="chore-nav hidden" data-page="chores" href="/chores">Chores</a><button id="nav-add" type="button">Add</button><a data-page="settings" href="/settings">Settings</a>
-  </nav>
+  <nav class="mobile-nav" aria-label="Mobile navigation"><a href="/dashboard" data-page="dashboard" data-v2-sync="dashboard"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v11h-7v-7h-4v7H3z"/></svg><span>Today</span></a><a href="/calendar" data-page="calendar" data-v2-sync="calendar"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg><span>Calendar</span></a><a href="/bills" data-page="bills" data-v2-sync="bills"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6m-6 4h6m-6 4h4"/></svg><span>Bills</span></a><a href="/packages" data-page="packages" data-v2-sync="packages"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 10 9-5m-9 5-9-5m9 5v10M7.5 4.5l9 5"/></svg><span>Packages</span></a><button id="v2-more" type="button" aria-expanded="false"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h.01M12 12h.01M20 12h.01" stroke-width="3.5"/></svg><span>More</span></button><button id="nav-add" class="hidden" type="button">Add</button></nav>
 </div>
 
 <dialog id="event-details-dialog" class="event-details-dialog" aria-labelledby="event-details-title">
@@ -1324,14 +1287,15 @@
   </div>
 </dialog>
 
-<script src="/app.js?v=1.4.12-packages" defer></script>
-<script src="/packages.js?v=1.4.12-packages" defer></script>
-<script src="/routines.js?v=1.4.12-family-routines" defer></script>
-<script src="/rewards.js?v=1.4.12-family-rewards" defer></script>
-<script src="/children.js?v=1.4.12-family-children" defer></script>
-<script src="/meals.js?v=1.4.12-recipecove-meals" defer></script>
-<script src="/family-care.js?v=1.4.12-family-care" defer></script>
-<script src="/family-appearance.js?v=1.4.12-family-appearance" defer></script>
-<script src="/notification-preferences.js?v=1.4.12-user-alerts" defer></script>
+<script src="/app.js?v=2.0.0-packages" defer></script>
+<script src="/packages.js?v=2.0.0-packages" defer></script>
+<script src="/routines.js?v=2.0.0-family-routines" defer></script>
+<script src="/rewards.js?v=2.0.0-family-rewards" defer></script>
+<script src="/children.js?v=2.0.0-family-children" defer></script>
+<script src="/meals.js?v=2.0.0-recipecove-meals" defer></script>
+<script src="/family-care.js?v=2.0.0-family-care" defer></script>
+<script src="/family-appearance.js?v=2.0.0-family-appearance" defer></script>
+<script src="/notification-preferences.js?v=2.0.0-user-alerts" defer></script>
+<script src="/calden-v2.js?v=2.0.0" defer></script>
 </body>
 </html>
