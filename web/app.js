@@ -466,7 +466,7 @@ function navigate(page,load=true,writeURL=true){
   if(writeURL)history.pushState({calden:true},"",caldenPageURL(page));
   $$(".app-page").forEach(el=>el.classList.toggle("hidden",el.id!==`page-${page}`));
   $$("[data-page]").forEach(el=>el.classList.toggle("active",el.dataset.page===page));
-  const titles={dashboard:"My home",shopping:"Shopping",packages:"Packages",routines:"Routines",rewards:"Rewards & Allowances",school:"School",maintenance:"Home upkeep",pets:"Pets",calendar:"Calendar",bills:"Bill Pay",agenda:"Agenda",chores:"Tasks & Chores",people:"People",calendars:"Calendars",categories:"Categories",notifications:"Notifications",integrations:"Integrations",updates:"Updates",backups:"Backups & Restore",activity:"Activity",settings:"Settings"};
+  const titles={dashboard:"Today",shopping:"Shopping",packages:"Packages",routines:"Routines",rewards:"Rewards & Allowances",school:"School",maintenance:"Home upkeep",pets:"Pets",calendar:"Calendar",bills:"Bill Pay",agenda:"Agenda",chores:"Tasks & Chores",people:"People",calendars:"Calendars",categories:"Categories",notifications:"Notifications",integrations:"Integrations",updates:"Updates",backups:"Backups & Restore",activity:"Activity",settings:"Settings"};
   $("#page-title").textContent=window.caldenAppearance?.label(page,titles[page]||"Calden")||titles[page]||"Calden";
   $("#new-event").classList.toggle("hidden",state.me?.is_child||!["calendar","agenda"].includes(page));
   $("#sidebar").classList.remove("open");
@@ -954,7 +954,7 @@ function renderCalendar(){
   $$(".view-switcher button").forEach(b=>b.classList.toggle("active",Number(b.dataset.days)===state.viewDays));
   $("#calendar-strip").innerHTML=state.calendars.map(cal=>{
     const hidden=state.hiddenCalendars.has(cal.id);
-    return `<button class="calendar-pill ${hidden?"calendar-hidden":""}" data-calendar-id="${cal.id}" aria-pressed="${!hidden}">
+    return `<button class="calendar-pill ${hidden?"calendar-hidden":""}" data-calendar-id="${cal.id}" style="--calendar-check:${safeColor(cal.color)}" aria-pressed="${!hidden}">
       <span class="dot" style="--cal:${safeColor(cal.color)}"></span><span class="v2-cal-glyph" style="--cal:${safeColor(cal.color)}">${window.caldenV2?.calendarGlyph(cal)||""}</span><span>${escapeHTML(cal.name)}</span>
     </button>`;
   }).join("");

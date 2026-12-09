@@ -62,3 +62,35 @@ body:not(.calden-family-dark){--v2-ink:var(--v2-reference-ink);--v2-line:var(--v
 @media(max-width:1100px){#sidebar.sidebar{height:64px;padding:0 14px;gap:8px}#sidebar .sidebar-brand{flex:1 1 auto;border:0;padding-right:0}#sidebar .sidebar-logo-surface{width:165px;height:42px}.v2-calendar-layout{grid-template-columns:190px minmax(0,1fr)}.v2-filters,.v2-overview{padding:16px}.v2-main{padding:14px}.v2-overview-section h3{font-size:19px}}
 @media(max-width:700px){.v2-calendar-layout{display:flex;flex-direction:column}.v2-main{padding:12px 10px}#calendar-range-label{font-size:24px}#page-calendar .view-30{overflow-x:auto!important}#page-calendar .view-30 .day-grid-shell{min-width:510px}#page-calendar .view-30 .day-grid{grid-auto-rows:minmax(105px,auto)}.v2-advanced-filters{grid-column:1/-1}#page-calendar .view-switcher :is(button,a){padding:7px 8px;font-size:12px}.v2-toolbar-actions{gap:5px}#page-calendar #new-event,#page-calendar #calendar-today{padding:8px 9px;font-size:12px}.v2-today-home .v2-today-date{padding-left:12px}.v2-overview-section h3{font-size:18px}}
 body.calden-family-dark #page-calendar .view-30 .day-cell.v2-other-month{background:#172333}body.calden-family-dark #page-calendar .view-30 .day-cell>header strong{color:#edf4ff}body.calden-family-dark #page-calendar .view-30 .day-cell.v2-other-month>header strong{color:#acbcd1}
+
+/* Source-layer navigation conflict removed; explicitly retain the white approved
+   shell in the default light preference and the user's explicit dark preference. */
+#sidebar.sidebar{background:#fff!important;color:#101b30}
+#sidebar .primary-nav .nav-item,#sidebar .v2-household>summary{color:#101b30!important}
+#sidebar .primary-nav .nav-item.active,#sidebar .primary-nav .nav-item:hover,#sidebar .v2-household[open]>summary{background:#0d4f95!important;color:white!important}
+#sidebar .primary-nav .nav-icon,#sidebar .primary-nav .nav-icon svg{color:inherit!important}
+#sidebar .v2-tool{color:#101b30}
+#sidebar .v2-menu .nav-item{color:#101b30!important}
+#sidebar .v2-menu .nav-item:hover,#sidebar .v2-menu .nav-item.active{color:white!important}
+#sidebar .v2-menu .nav-item .family-nav-label{color:inherit}
+#app .workspace-topbar{display:none}
+#app .app-page:not(#page-calendar){max-width:1600px;padding-top:24px}
+#app #page-dashboard .v2-today-home{grid-template-columns:minmax(0,1fr) minmax(300px,360px);align-items:start;gap:28px;border:0;background:transparent;padding:0}
+#app #page-dashboard .v2-overview-content{padding:20px 22px;background:var(--v2-surface,#fff);border:1px solid var(--v2-line);border-radius:9px}
+#app #page-dashboard .v2-shortcuts{padding:0}
+#app #page-dashboard .v2-shortcuts a{min-height:58px}
+#page-calendar .calendar-pill[aria-pressed="true"]:before{background:var(--calendar-check,var(--v2-blue));border-color:var(--calendar-check,var(--v2-blue));color:white;text-shadow:0 1px 2px #000}
+#page-calendar .calendar-pill[aria-pressed="false"]:before{background:var(--v2-control,#fff);color:var(--v2-ink)}
+#page-calendar .calendar-pill.calendar-hidden .v2-cal-glyph{opacity:.7}
+#page-calendar .view-30 .day-grid{grid-auto-rows:minmax(105px,auto)}
+#page-calendar .view-30 .day-cell{min-height:0}
+#page-calendar .view-30 .calendar-event .event-color svg{width:18px;height:18px}
+#page-calendar .view-30 .calendar-event .event-color{flex:none}
+#page-calendar .view-30 .day-add{opacity:.35}
+#page-calendar .view-30 .day-cell:hover .day-add,#page-calendar .view-30 .day-add:focus-visible{opacity:1}
+#page-notifications .page-header .button{white-space:nowrap}
+#page-settings .settings-nav-item .v2-setting-label strong{color:inherit}
+body.calden-family-dark #sidebar.sidebar{background:#1e293b!important;color:#edf4ff}
+body.calden-family-dark #sidebar .primary-nav .nav-item,body.calden-family-dark #sidebar .v2-household>summary,body.calden-family-dark #sidebar .v2-tool,body.calden-family-dark #sidebar .v2-menu .nav-item{color:#edf4ff!important}
+body.calden-family-dark #sidebar .primary-nav .nav-item.active,body.calden-family-dark #sidebar .primary-nav .nav-item:hover{color:#fff!important}
+@media(max-width:760px){#app .app-page:not(#page-calendar){padding-top:16px}#app #page-dashboard .v2-today-home{display:flex;gap:14px}#app #page-dashboard .v2-overview-content{border:0;background:transparent;padding:0;width:100%}#app #page-dashboard .v2-shortcuts{width:100%}}

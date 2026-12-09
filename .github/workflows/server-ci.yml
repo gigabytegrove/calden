@@ -245,6 +245,7 @@ jobs:
               img.complete && img.naturalWidth > 0 && img.naturalHeight > 0
             );
             if (!sidebarLogoLoaded) throw new Error('Sidebar logo did not load');
+            await page.screenshot({path:'calden-v2-initial-desktop.png',fullPage:true});
             const sidebarBackground = await page.locator('#sidebar').evaluate(el => getComputedStyle(el).backgroundColor);
             if (sidebarBackground !== 'rgb(255, 255, 255)') {
               throw new Error('Calden 2.0 white navigation shell was not applied: ' + sidebarBackground);
@@ -255,6 +256,20 @@ jobs:
 
             await page.locator('.view-switcher button[data-days="30"]').click();
             await page.locator('.day-grid').waitFor({state:'visible'});
+            const visual = await page.evaluate(() => {
+              const sidebar = document.querySelector('#sidebar');
+              const nav = document.querySelector('.primary-nav [data-page="calendar"]');
+              const calendar = document.querySelector('#calendar-view');
+              return {background:getComputedStyle(sidebar).backgroundColor,active:getComputedStyle(nav).backgroundColor,
+                calendarOverflow:getComputedStyle(calendar).overflowY,logo:document.querySelector('.sidebar-logo-surface img').getAttribute('src'),
+                layout:document.querySelector('.v2-calendar-layout').getBoundingClientRect().width,
+                sidebar:document.querySelector('.v2-filters').getBoundingClientRect().width};
+            });
+            if(visual.active !== 'rgb(13, 79, 149)' || visual.calendarOverflow !== 'visible' || !visual.logo.includes('horizontal')) throw new Error('Reference visual invariant failed '+JSON.stringify(visual));
+            await page.locator('.v2-household > summary').click();
+            const menuContrast = await page.locator('.v2-menu .nav-item[data-page="people"]').evaluate(el=>getComputedStyle(el).color);
+            if(menuContrast !== 'rgb(16, 27, 48)') throw new Error('Household menu contrast regression: '+menuContrast);
+            await page.locator('.v2-household > summary').click();
             await page.screenshot({path:'calden-v2-calendar-desktop.png',fullPage:true});
             await page.setViewportSize({width:390,height:844});
             await page.locator('.mobile-nav a[data-page="dashboard"]').click();
@@ -273,6 +288,7 @@ jobs:
               }
             }
 
+            await page.locator('.v2-advanced-filters > summary').click();
             await page.locator('#calendar-category-filter').waitFor({ state: 'visible' });
             await page.locator('#calendar-person-filter').waitFor({ state: 'visible' });
             await page.locator('.day-grid-weekdays').waitFor({ state: 'visible' });

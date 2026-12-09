@@ -38,7 +38,7 @@
    document.querySelectorAll('.primary-nav .nav-item[data-page="'+module.module_id+'"]').forEach(node=>{
     let glyph=node.querySelector(".nav-icon");
     if(!glyph){glyph=document.createElement("span");glyph.className="nav-icon";node.prepend(glyph)}
-    glyph.innerHTML=icon(module.icon);
+    if(!["dashboard","calendar","bills","notifications"].includes(module.module_id)||!glyph.querySelector("svg"))glyph.innerHTML=icon(module.icon);
     let title=node.querySelector(".family-nav-label");
     if(!title){
      title=document.createElement("span");title.className="family-nav-label";
@@ -48,7 +48,7 @@
      node.appendChild(title);
     }
     const standard={dashboard:"Today",bills:"Bills"};
-    title.textContent=module.label===defaults[module.module_id]?.[0]?(standard[module.module_id]||module.label):module.label;
+    title.textContent=standard[module.module_id]||module.label;
    });
   }
   // Widget titles can reuse the same stable module IDs; user-specific order remains private.
