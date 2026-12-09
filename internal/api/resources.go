@@ -108,7 +108,7 @@ func hashPassword(password string) (string, error) { return bcryptHash(password)
 func (s *server) listCalendars(w http.ResponseWriter, r *http.Request) {
 	a := currentActor(r)
 	rows, err := s.db.Query(r.Context(), `SELECT c.id,c.name,c.color,c.icon,c.description,c.calendar_type,
-		COALESCE(p.can_edit,false),COALESCE(p.can_delete,false),
+		COALESCE(p.can_edit,false),COALESCE(p.can_delete,false),EXISTS(SELECT 1 FROM calendar_subscriptions cs WHERE cs.calendar_id=c.id),
 		(SELECT count(*) FROM events e WHERE e.calendar_id=c.id AND e.recurrence_parent_id IS NULL)
 		FROM calendars c
 		LEFT JOIN calendar_permissions p ON p.calendar_id=c.id AND p.user_id=$1
@@ -124,14 +124,15 @@ func (s *server) listCalendars(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var id uuid.UUID
 		var name, color, icon, description, calendarType string
-		var canEdit, canDelete bool
+		var canEdit, canDelete, subscribed bool
 		var eventCount int
-		if rows.Scan(&id, &name, &color, &icon, &description, &calendarType, &canEdit, &canDelete, &eventCount) == nil {
+		if rows.Scan(&id, &name, &color, &icon, &description, &calendarType, &canEdit, &canDelete, &subscribed, &eventCount) == nil {
 			if a.Role == "admin" || a.Role == "planner" {
 				canEdit = true
 				canDelete = true
 			}
-			out = append(out, map[string]any{"id": id, "name": name, "color": color, "icon": icon, "description": description, "calendar_type": calendarType, "can_edit": canEdit, "can_delete": canDelete, "event_count": eventCount})
+			if subscribed{canEdit=false;canDelete=false}
+			out = append(out, map[string]any{"id": id, "name": name, "color": color, "icon": icon, "description": description, "calendar_type": calendarType, "can_edit": canEdit, "can_delete": canDelete, "event_count": eventCount,"subscribed":subscribed})
 		}
 	}
 	writeJSON(w, 200, out)

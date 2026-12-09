@@ -109,6 +109,12 @@
   el(kind,"new-item").classList.toggle("hidden",!s?.can_manage||!!s?.archived);
   el(kind,"new-subject").classList.toggle("hidden",!!state.me?.is_child);
   if(kind==="school"){
+   const host=el(kind,"subscriptions");
+   host.replaceChildren();
+   for(const sub of m.subscriptions||[]){
+    const p=document.createElement("p");p.textContent=sub.name+" · "+(!sub.enabled?"Paused":sub.last_error?"Refresh failed":sub.last_success?"Synced":"Pending first refresh");host.append(p);
+   }
+   if(!host.children.length)host.textContent="No linked school calendar. An administrator can add a feed in Settings > Integrations.";
    el(kind,"term-form").classList.toggle("hidden",!s?.can_manage||!!s?.archived);
    el(kind,"terms").innerHTML=m.terms.length?m.terms.map(t=>
     '<div class="rewards-item"><strong>'+esc(t.title)+'</strong><small>'+esc(t.begins_on)+' – '+esc(t.ends_on)+'</small></div>'
@@ -136,13 +142,16 @@
  }
  async function detail(kind){
   const m=cache(kind),s=chosen(kind);
-  if(!s){m.items=[];m.history=[];m.terms=[];render(kind);return}
+  if(!s){m.items=[];m.history=[];m.terms=[];m.subscriptions=[];render(kind);return}
   const prefix=base(kind)+"/"+encodeURIComponent(s.id);
-  const [items,history,terms]=await Promise.all([
+  const owner=state.me?.id,token=state.token;
+  const [items,history,terms,subscriptions]=await Promise.all([
    api(prefix+"/items"),api(prefix+"/history"),
-   kind==="school"?api(prefix+"/terms"):Promise.resolve({items:[]})
+   kind==="school"?api(prefix+"/terms"):Promise.resolve({items:[]}),
+   kind==="school"?api(prefix+"/subscriptions"):Promise.resolve({items:[]})
   ]);
-  m.items=items.items||[];m.history=history.items||[];m.terms=terms.items||[];
+  if(state.me?.id!==owner||state.token!==token||chosen(kind)?.id!==s.id)return;
+  m.items=items.items||[];m.history=history.items||[];m.terms=terms.items||[];m.subscriptions=subscriptions.items||[];
   render(kind);
  }
  async function load(kind){

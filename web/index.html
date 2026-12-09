@@ -301,6 +301,7 @@
               <div class="form-actions"><button class="button" type="submit">Save schedule</button><button class="button secondary" type="button" data-care-cancel-item>Cancel</button></div>
             </form>
             <div data-care-items class="rewards-stack" aria-live="polite"></div>
+            <h4>Linked school calendars</h4><div data-care-subscriptions class="stack"></div>
             <h4>Completed and skipped history</h4>
             <div data-care-history class="rewards-stack"></div>
           </div>
@@ -804,6 +805,21 @@
         <div><p class="eyebrow">Connected services</p><h2>Integrations</h2><p class="muted">Move existing schedules into Calden and connect the services your household already uses.</p></div>
       </div>
       <div class="integration-stack">
+        <section class="panel integration-card stack" id="calendar-subscription-panel">
+          <h3>Calendar subscriptions</h3>
+          <p class="muted">Connect a public HTTPS iCalendar feed. Calden creates a separate read-only calendar and refreshes it automatically. Use a school’s public schedule, not a student’s confidential calendar. Set household viewing access in Calendars.</p>
+          <form id="calendar-subscription-form" class="stack">
+            <input name="id" type="hidden">
+            <label>Name<input name="name" maxlength="100" required></label>
+            <label>Calendar feed URL<input name="url" type="password" autocomplete="off" maxlength="4096" placeholder="HTTPS or webcal feed URL"></label>
+            <p class="muted">The feed URL is encrypted and never returned to the browser. Leave it blank when editing to retain the saved URL.</p>
+            <div class="family-pref-grid"><label>Calendar color<input type="color" name="color" value="#527c62"></label><label>Refresh (minutes)<input type="number" name="interval_minutes" value="30" min="15" max="1440" required></label></div>
+            <label>Link to a school record<select name="school_subject_id"><option value="">No school link</option></select></label>
+            <label class="family-inline-check"><input name="enabled" type="checkbox" checked> Automatically refresh</label>
+            <div class="form-actions"><button class="button" type="submit">Save subscription</button><button class="button secondary" id="calendar-subscription-reset" type="button">New subscription</button><button class="button secondary" id="calendar-subscription-refresh" type="button">Refresh list</button></div>
+          </form>
+          <p id="calendar-subscription-status" class="status-line" role="status"></p><div id="calendar-subscription-list" class="stack"></div>
+        </section>
         <section class="panel integration-card google-migration-card">
           <div class="integration-card-head">
             <div class="integration-icon google-icon">G</div>
@@ -1340,6 +1356,7 @@
 <script src="/recipecove-admin.js?v=1" defer></script>
 <script src="/record-attachments.js?v=2.0.2" defer></script>
 <script src="/personal-export.js?v=2.0.2" defer></script>
+<script src="/calendar-subscriptions.js?v=2.0.2" defer></script>
 <script src="/family-care.js?v=2.0.2-family-care" defer></script>
 <script src="/family-appearance.js?v=2.0.2-family-appearance" defer></script>
 <script src="/notification-preferences.js?v=2.0.2-user-alerts" defer></script>

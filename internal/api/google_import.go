@@ -632,7 +632,7 @@ func minInt(a, b int) int {
 }
 
 func (s *server) googleCalendarCandidates(ctx context.Context) ([]googleCalendarCandidate, error) {
-	rows, err := s.db.Query(ctx, `SELECT id,name,description FROM calendars ORDER BY created_at,id`)
+	rows, err := s.db.Query(ctx, `SELECT id,name,description FROM calendars c WHERE NOT EXISTS(SELECT 1 FROM calendar_subscriptions s WHERE s.calendar_id=c.id) ORDER BY created_at,id`)
 	if err != nil {
 		return nil, err
 	}
@@ -771,7 +771,7 @@ func (s *server) resolveGoogleImportCalendar(
 				return uuid.Nil, false, previousCalendarID, errors.New("selected CalDen calendar is invalid")
 			}
 			var exists bool
-			if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM calendars WHERE id=$1)`, calendarID).Scan(&exists); err != nil {
+			if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM calendars c WHERE id=$1 AND NOT EXISTS(SELECT 1 FROM calendar_subscriptions s WHERE s.calendar_id=c.id))`, calendarID).Scan(&exists); err != nil {
 				return uuid.Nil, false, previousCalendarID, err
 			}
 			if !exists {
@@ -819,8 +819,8 @@ func (s *server) resolveGoogleImportCalendar(
 func (s *server) bestGoogleCalendarMatchTx(ctx context.Context, tx pgx.Tx, name string) (uuid.UUID, error) {
 	rows, err := tx.Query(ctx, `SELECT c.id,c.name
 		FROM calendars c
-		WHERE c.description <> 'Imported from Google Calendar'
-		   OR c.description IS NULL
+		WHERE (c.description <> 'Imported from Google Calendar' OR c.description IS NULL)
+           AND NOT EXISTS(SELECT 1 FROM calendar_subscriptions s WHERE s.calendar_id=c.id)
 		ORDER BY c.created_at,c.id`)
 	if err != nil {
 		return uuid.Nil, err

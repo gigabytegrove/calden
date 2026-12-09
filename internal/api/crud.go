@@ -37,6 +37,8 @@ type eventInput struct {
 }
 
 func (s *server) canEditCalendar(r *http.Request, calendarID uuid.UUID) bool {
+    var subscribed bool
+    if err:=s.db.QueryRow(r.Context(),"SELECT EXISTS(SELECT 1 FROM calendar_subscriptions WHERE calendar_id=$1)",calendarID).Scan(&subscribed);err!=nil||subscribed{return false}
 	a := currentActor(r)
 	if a.Role == "admin" || a.Role == "planner" {
 		return true
@@ -326,6 +328,7 @@ func (s *server) updateCalendar(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, "Invalid calendar")
 		return
 	}
+	if !s.canEditCalendar(r,id){writeError(w,403,"Subscribed calendars are managed under Settings > Integrations");return}
 	var in struct {
 		Name         string `json:"name"`
 		Color        string `json:"color"`
@@ -368,6 +371,7 @@ func (s *server) deleteCalendar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !s.canEditCalendar(r,id){writeError(w,403,"Remove subscribed calendars under Settings > Integrations");return}
 	var name string
 	var events int
 	if err = s.db.QueryRow(r.Context(), `SELECT c.name,
