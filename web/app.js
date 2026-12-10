@@ -1472,7 +1472,7 @@ function renderCalendars(){
   $("#calendar-list").innerHTML=state.calendars.map(c=>`<article class="management-card">
     <span class="calendar-swatch" style="--cal:${safeColor(c.color)}"></span>
     <div class="management-copy"><strong>${escapeHTML(c.name)}</strong><span>${escapeHTML(c.description||"No description")}</span><small>${c.calendar_type==="bill_pay"?"Bill Pay · ":""}${c.can_edit?"Editable":"View only"} · ${Number(c.event_count)||0} event${Number(c.event_count)===1?"":"s"}</small></div>
-    <button class="button secondary compact edit-calendar" type="button" data-calendar-id="${c.id}">Edit</button>
+    <button class="button secondary compact edit-calendar" type="button" data-calendar-id="${c.id}">${c.subscribed?"Viewing access":"Edit"}</button>
   </article>`).join("")||'<div class="empty-state"><strong>No calendars</strong><span>Create your first calendar.</span></div>';
   $("#calendar-list").querySelectorAll(".edit-calendar").forEach(b=>b.addEventListener("click",()=>beginCalendarEdit(b.dataset.calendarId)));
   renderCalendarPermissionChecks();
@@ -1482,9 +1482,11 @@ function renderCalendarPermissionChecks(){
   const activeUsers=state.users.filter(u=>u.active!==false);
   const checks=activeUsers.map(u=>`<label class="plain-check"><input type="checkbox" value="${u.id}"><span>${escapeHTML(u.display_name)}</span></label>`).join("");
   $("#calendar-viewers").innerHTML=checks;$("#calendar-editors").innerHTML=checks;
+  $("#calendar-editors").querySelectorAll("input").forEach(i=>i.disabled=!!state.editingCalendar?.subscribed);
 }
 function resetCalendarForm(){
   const form=$("#calendar-form");form.reset();form.color.value="#2f6fed";form.calendar_type.value="standard";form.calendar_id.value="";state.editingCalendar=null;
+  for(const field of ["name","calendar_type","color","description"])form.elements[field].disabled=false;
   $("#calendar-form-eyebrow").textContent="New calendar";$("#calendar-form-title").textContent="Create a calendar";
   $("#delete-calendar").classList.add("hidden");$("#cancel-calendar-edit").classList.add("hidden");
   $("#calendar-interop").classList.add("hidden");$("#calendar-interop-status").textContent="";$("#import-calendar-file").value="";
@@ -1496,15 +1498,16 @@ async function beginCalendarEdit(id){
   const cal=state.calendars.find(c=>c.id===id);if(!cal)return;
   state.editingCalendar=cal;const form=$("#calendar-form");
   form.calendar_id.value=cal.id;form.name.value=cal.name;form.calendar_type.value=cal.calendar_type||"standard";form.color.value=cal.color;form.description.value=cal.description||"";
-  $("#calendar-form-eyebrow").textContent="Edit calendar";$("#calendar-form-title").textContent=cal.name;
-  $("#delete-calendar").classList.remove("hidden");$("#cancel-calendar-edit").classList.remove("hidden");
-  $("#calendar-interop").classList.remove("hidden");$("#calendar-interop-status").textContent="";$("#import-calendar-file").value="";
+  $("#calendar-form-eyebrow").textContent=cal.subscribed?"Manage viewing access":"Edit calendar";$("#calendar-form-title").textContent=cal.name;
+  for(const field of ["name","calendar_type","color","description"])form.elements[field].disabled=!!cal.subscribed;
+  $("#delete-calendar").classList.toggle("hidden",!!cal.subscribed);$("#cancel-calendar-edit").classList.remove("hidden");
+  $("#calendar-interop").classList.toggle("hidden",!!cal.subscribed);$("#calendar-interop-status").textContent="";$("#import-calendar-file").value="";
   $("#calendar-error").textContent="";$("#calendar-status").textContent="";
   renderCalendarPermissionChecks();
   try{
     const perms=await api(`/api/calendars/${id}/permissions`);
     const view=new Set(perms.filter(p=>p.can_view).map(p=>p.user_id));
-    const edit=new Set(perms.filter(p=>p.can_edit).map(p=>p.user_id));
+    const edit=new Set(cal.subscribed?[]:perms.filter(p=>p.can_edit).map(p=>p.user_id));
     $("#calendar-viewers").querySelectorAll("input").forEach(i=>i.checked=view.has(i.value));
     $("#calendar-editors").querySelectorAll("input").forEach(i=>i.checked=edit.has(i.value));
   }catch(err){$("#calendar-error").textContent=err.message}
@@ -2492,13 +2495,13 @@ $("#calendar-form").addEventListener("submit",async e=>{
   const visible=[...$("#calendar-viewers").querySelectorAll("input:checked")].map(i=>i.value);
   const editors=[...$("#calendar-editors").querySelectorAll("input:checked")].map(i=>i.value);
   editors.forEach(id=>{if(!visible.includes(id))visible.push(id)});
-  if(!visible.includes(state.me.id))visible.push(state.me.id);if(!editors.includes(state.me.id))editors.push(state.me.id);
+  if(!visible.includes(state.me.id))visible.push(state.me.id);if(!state.editingCalendar?.subscribed&&!editors.includes(state.me.id))editors.push(state.me.id);
   const payload={name:fd.get("name"),color:fd.get("color"),icon:fd.get("calendar_type")==="bill_pay"?"receipt":"calendar",description:fd.get("description"),calendar_type:fd.get("calendar_type")||"standard"};
   try{
     if(state.editingCalendar){
       const id=state.editingCalendar.id;
-      await api("/api/calendars/"+id,{method:"PUT",body:JSON.stringify(payload)});
-      await api("/api/calendars/"+id+"/permissions",{method:"PUT",body:JSON.stringify({visible_to:visible,editable_by:editors})});
+      if(!state.editingCalendar.subscribed)await api("/api/calendars/"+id,{method:"PUT",body:JSON.stringify(payload)});
+      await api("/api/calendars/"+id+"/permissions",{method:"PUT",body:JSON.stringify({visible_to:visible,editable_by:state.editingCalendar.subscribed?[]:editors})});
       $("#calendar-status").textContent="Calendar updated.";
     }else{
       await api("/api/calendars",{method:"POST",body:JSON.stringify({...payload,visible_to:visible,editable_by:editors})});

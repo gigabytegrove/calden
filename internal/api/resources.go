@@ -229,6 +229,9 @@ func (s *server) setCalendarPermissions(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	defer tx.Rollback(r.Context())
+	var subscribed bool
+	if err=tx.QueryRow(r.Context(), "SELECT EXISTS(SELECT 1 FROM calendar_subscriptions WHERE calendar_id=$1)",id).Scan(&subscribed);err!=nil{writeError(w,500,"Could not check calendar access");return}
+	if subscribed && len(raw.EditableBy)>0{writeError(w,400,"Subscribed calendars are read only");return}
 	if _, err = tx.Exec(r.Context(), "DELETE FROM calendar_permissions WHERE calendar_id=$1", id); err != nil {
 		writeError(w, 500, "Could not update access")
 		return

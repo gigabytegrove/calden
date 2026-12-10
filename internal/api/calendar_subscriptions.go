@@ -92,9 +92,14 @@ func(s *server) updateCalendarSubscription(w http.ResponseWriter,r *http.Request
 func(s *server) deleteCalendarSubscription(w http.ResponseWriter,r *http.Request){
  id,err:=uuid.Parse(r.PathValue("id"));if err!=nil{writeError(w,400,"Invalid subscription");return}
  // The dedicated calendar belongs to the feed. Existing household calendars are untouched.
- tag,err:=s.db.Exec(r.Context(),"DELETE FROM calendars WHERE id=(SELECT calendar_id FROM calendar_subscriptions WHERE id=$1)",id)
+ tx,err:=s.db.Begin(r.Context());if err!=nil{writeError(w,500,"Could not remove subscription");return};defer tx.Rollback(r.Context())
+ var calendar uuid.UUID
+ err=tx.QueryRow(r.Context(),"SELECT calendar_id FROM calendar_subscriptions WHERE id=$1 FOR UPDATE",id).Scan(&calendar)
+ if errors.Is(err,pgx.ErrNoRows){writeError(w,404,"Subscription not found");return}
+ if err==nil{_,err=tx.Exec(r.Context(),"DELETE FROM event_occurrence_exceptions WHERE event_id IN (SELECT id FROM events WHERE calendar_id=$1)",calendar)}
+ if err==nil{_,err=tx.Exec(r.Context(),"DELETE FROM calendars WHERE id=$1",calendar)}
+ if err==nil{err=tx.Commit(r.Context())}
  if err!=nil{writeError(w,500,"Could not remove subscription");return}
- if tag.RowsAffected()!=1{writeError(w,404,"Subscription not found");return}
  s.audit(r,"delete","calendar_subscription",&id,"Removed subscribed calendar and its imported events",nil);w.WriteHeader(204)
 }
 func(s *server) queueCalendarSubscription(w http.ResponseWriter,r *http.Request){
@@ -164,7 +169,7 @@ func(s *server) syncCalendarSubscription(ctx context.Context,j subscriptionJob)e
   if err==nil{err=rows.Err()};rows.Close();if err!=nil{return err}
   for uid,g:=range groups{
    if previous[uid]==g.Hash{continue}
-   if _,err=s.importParsedCalendar(ctx,tx,j.CalendarID,g.Calendar,actor{ID:j.Owner,Role:"admin"});err!=nil{return err}
+   if _,err=s.importParsedCalendar(ctx,tx,j.CalendarID,g.Calendar,actor{ID:j.Owner,Role:"member"});err!=nil{return err}
    _,err=tx.Exec(ctx,`INSERT INTO calendar_subscription_events(subscription_id,external_uid,event_hash) VALUES($1,$2,$3)
    ON CONFLICT(subscription_id,external_uid) DO UPDATE SET event_hash=EXCLUDED.event_hash`,j.ID,uid,g.Hash);if err!=nil{return err}
   }
