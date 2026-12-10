@@ -24,7 +24,14 @@ test("routine API uses authenticated routes with server-side permissions",()=>{
  ]) assert.ok(api.includes('mux.Handle("'+endpoint+'", s.auth('),"Missing auth for "+endpoint);
  assert.match(go,/canManageChores\(actor.Role\)/);
  assert.match(go,/assigned!=actor.ID/);
- assert.match(go,/routineDue\(days,day\)/);
+ const controls=file("internal/api/routine_occurrence_controls.go");
+ assert.match(go,/if\s*!routineScheduled\(days,day,control\.Schedule\)\s*\{writeError\(w,400,/);
+ assert.match(controls,/return routineDue\(days,day\)/);
+ assert.match(controls,/case "skip":return false;case "extra":return true/);
+ assert.match(go,/if control\.Review=="approved"\s*\{writeError\(w,409,/);
+ assert.match(api,/mux\.Handle\("PUT \/api\/routines\/\{id\}\/occurrences\/\{date\}\/control", s\.auth\(/);
+ assert.match(controls,/if !approval\|\|!routineReviewer\(a,child,guardian,person\)/);
+ assert.match(file("internal/store/migrations/046_routine_occurrence_controls.sql"),/family_routine_occurrence_controls/);
  assert.match(go,/ON CONFLICT\(routine_id,user_id,step_id,occurrence_date\) DO NOTHING/);
  assert.match(go,/archived=true,updated_at=now\(\)/);
  assert.match(file("internal/store/migrations/031_family_routines.sql"),/family_routine_progress/);
