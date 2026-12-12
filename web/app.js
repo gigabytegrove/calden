@@ -73,6 +73,8 @@ async function api(path,options={}){
     const err=new Error(body?.error||`Request failed (${res.status})`);
     err.status=res.status;
     err.body=body;
+    err.sessionInvalid=res.status===401&&(res.headers.get("X-Calden-Session-Status")==="invalid"||
+      ["Session expired. Please sign in again","Session expiration is missing","Please sign in"].includes(body?.error));
     throw err;
   }
   return body;
@@ -285,7 +287,7 @@ async function boot(){
     startCalDenVersionWatch();
   }catch(err){
     console.error("Calden startup failed",err);reportCalDenClientError(err);
-    if(err.status===401||err.status===403){
+    if(err.sessionInvalid){
       setToken("");showAuth("login");
     }else{
       $("#app").classList.add("hidden");

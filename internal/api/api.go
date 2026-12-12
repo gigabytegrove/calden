@@ -15,6 +15,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
 
@@ -508,6 +509,10 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 	var hash, role string
 	var active bool
 	err := s.db.QueryRow(r.Context(), "SELECT id,password_hash,role,active FROM users WHERE username=lower($1)", strings.TrimSpace(in.Username)).Scan(&id, &hash, &role, &active)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, 503, "Sign-in is temporarily unavailable. Please retry.")
+		return
+	}
 	if err != nil || !active || bcrypt.CompareHashAndPassword([]byte(hash), []byte(in.Password)) != nil {
 		writeError(w, 401, "Incorrect username or password")
 		return
@@ -525,6 +530,13 @@ func (s *server) token(id uuid.UUID, role string) (string, error) {
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(s.jwtSecret)
 }
 
+// A confirmed invalid credential is different from a temporary backend or proxy failure.
+func invalidSession(w http.ResponseWriter, message string) {
+	w.Header().Set("X-Calden-Session-Status", "invalid")
+	w.Header().Set("WWW-Authenticate", "Bearer")
+	writeError(w, http.StatusUnauthorized, message)
+}
+
 func (s *server) auth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		auth := strings.TrimSpace(r.Header.Get("Authorization"))
@@ -539,7 +551,7 @@ func (s *server) auth(next http.Handler) http.Handler {
 			}
 		}
 		if !strings.HasPrefix(auth, "Bearer ") {
-			writeError(w, 401, "Please sign in")
+			invalidSession(w, "Please sign in")
 			return
 		}
 		raw := strings.TrimSpace(strings.TrimPrefix(auth, "Bearer "))
@@ -550,28 +562,33 @@ func (s *server) auth(next http.Handler) http.Handler {
 			return s.jwtSecret, nil
 		})
 		if err != nil || !token.Valid {
-			writeError(w, 401, "Session expired. Please sign in again")
+			invalidSession(w, "Session expired. Please sign in again")
 			return
 		}
 		claims, ok := token.Claims.(jwt.MapClaims)
 		if !ok {
-			writeError(w, 401, "Please sign in")
+			invalidSession(w, "Please sign in")
 			return
 		}
 		id, err := uuid.Parse(asString(claims["sub"]))
 		if err != nil {
-			writeError(w, 401, "Please sign in")
+			invalidSession(w, "Please sign in")
 			return
 		}
 		var role string
 		var active,isChild bool
-		if err := s.db.QueryRow(r.Context(), "SELECT role,active,is_child FROM users WHERE id=$1", id).Scan(&role, &active,&isChild); err != nil || !active {
-			writeError(w, 401, "Please sign in")
+		err = s.db.QueryRow(r.Context(), "SELECT role,active,is_child FROM users WHERE id=$1", id).Scan(&role, &active,&isChild)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			writeError(w, http.StatusServiceUnavailable, "Session verification is temporarily unavailable. Please retry.")
+			return
+		}
+		if err != nil || !active {
+			invalidSession(w, "Please sign in")
 			return
 		}
 		expiry, expErr := claims.GetExpirationTime()
         if expErr != nil || expiry == nil {
-            writeError(w, 401, "Session expiration is missing")
+            invalidSession(w, "Session expiration is missing")
             return
         }
         var childModules []string
