@@ -1,0 +1,154 @@
+name: Qualify and publish Calden single-container image
+
+on:
+  push:
+    branches: [fix/single-container-2.0.5]
+    paths:
+      - .github/workflows/single-container-release.yml
+      - Dockerfile
+      - docker-supervisor.sh
+      - docker-entrypoint.sh
+      - compose.yaml
+      - VERSION
+      - scripts/migrate-single-container.py
+      - internal/**
+      - cmd/**
+      - web/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: calden-single-container-release
+  cancel-in-progress: true
+
+jobs:
+  qualify-and-publish:
+    if: github.ref == 'refs/heads/fix/single-container-2.0.5'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      IMAGE: ghcr.io/gigabytegrove/calden
+      VERSION: '2.0.5'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify version and shell syntax
+        run: |
+          set -euo pipefail
+          test "$(cat VERSION)" = "$VERSION"
+          bash -n docker-supervisor.sh
+          sh -n docker-entrypoint.sh
+          python3 -m py_compile scripts/migrate-single-container.py
+          test "$(docker compose config --services)" = calden
+      - uses: docker/setup-buildx-action@v3
+      - name: Build host qualification image
+        run: docker buildx build --load -t calden:qualification .
+      - name: Test fresh initialization, PostgreSQL persistence and restart
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cleanup() {
+            docker logs calden-qualification || true
+            docker rm -fv calden-qualification >/dev/null 2>&1 || true
+            docker volume rm calden-q-data calden-q-db calden-q-secrets >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          for v in data db secrets; do docker volume create "calden-q-$v"; done
+          docker run -d --name calden-qualification --network none --stop-timeout 60 \
+            -v calden-q-data:/data -v calden-q-db:/var/lib/postgresql/data \
+            -v calden-q-secrets:/run/calden-secrets calden:qualification
+          healthy() {
+            for ((i=0;i<240;i++)); do
+              if docker exec calden-qualification wget -qO- http://127.0.0.1:8787/api/health 2>/dev/null |
+                python3 -c 'import json,sys; x=json.load(sys.stdin); assert x["ok"] is True and x["version"] == "2.0.5"' 2>/dev/null; then return; fi
+              test "$(docker inspect -f '{{.State.Running}}' calden-qualification)" = true
+              sleep 1
+            done
+            return 1
+          }
+          sql() {
+            docker exec calden-qualification sh -ec '
+              export PGPASSWORD="$(cat /run/calden-secrets/db-password)"
+              exec psql -X -w -h 127.0.0.1 -U calden -d calden -v ON_ERROR_STOP=1 -Atqc "$1"
+            ' sh "$1"
+          }
+          healthy
+          test "$(sql 'SHOW listen_addresses')" = 127.0.0.1
+          sql "CREATE SCHEMA qualification; CREATE TABLE qualification.marker (value text); INSERT INTO qualification.marker VALUES ('persisted');"
+          docker stop -t 60 calden-qualification
+          test "$(docker inspect -f '{{.State.ExitCode}}' calden-qualification)" = 0
+          docker start calden-qualification
+          healthy
+          test "$(sql 'SELECT value FROM qualification.marker')" = persisted
+          docker stop -t 60 calden-qualification
+          test "$(docker inspect -f '{{.State.ExitCode}}' calden-qualification)" = 0
+      - name: Test migration of a PostgreSQL 17 cluster and original credentials
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cleanup() {
+            for c in calden-legacy-db calden-migrated; do
+              docker logs "$c" 2>/dev/null || true
+              docker rm -fv "$c" >/dev/null 2>&1 || true
+            done
+            docker volume rm calden-m-data calden-m-db calden-m-secrets >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          for v in data db secrets; do docker volume create "calden-m-$v"; done
+          docker run --rm --network none --entrypoint /bin/sh \
+            -v calden-m-secrets:/run/calden-secrets calden:qualification -ec '
+              umask 077
+              head -c 48 /dev/urandom | base64 | tr -d "\n" >/run/calden-secrets/db-password
+              chmod 0444 /run/calden-secrets/db-password
+            '
+          docker run -d --name calden-legacy-db --network none \
+            -e POSTGRES_USER=calden -e POSTGRES_DB=calden \
+            -e POSTGRES_PASSWORD_FILE=/run/calden-secrets/db-password \
+            -v calden-m-db:/var/lib/postgresql/data \
+            -v calden-m-secrets:/run/calden-secrets:ro postgres:17-alpine
+          sql() {
+            docker exec "$1" sh -ec '
+              export PGPASSWORD="$(cat /run/calden-secrets/db-password)"
+              exec psql -X -w -h 127.0.0.1 -U calden -d calden -v ON_ERROR_STOP=1 -Atqc "$1"
+            ' sh "$2"
+          }
+          for ((i=0;i<180;i++)); do
+            if sql calden-legacy-db 'SELECT 1' >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          sql calden-legacy-db "CREATE SCHEMA qualification; CREATE TABLE qualification.marker (value text); INSERT INTO qualification.marker VALUES ('legacy');"
+          docker stop -t 60 calden-legacy-db
+          test "$(docker inspect -f '{{.State.ExitCode}}' calden-legacy-db)" = 0
+          docker rm -v calden-legacy-db
+          docker run -d --name calden-migrated --network none --stop-timeout 60 \
+            -v calden-m-data:/data -v calden-m-db:/var/lib/postgresql/data \
+            -v calden-m-secrets:/run/calden-secrets calden:qualification
+          ready=0
+          for ((i=0;i<240;i++)); do
+            if docker exec calden-migrated wget -qO- http://127.0.0.1:8787/api/health 2>/dev/null |
+              python3 -c 'import json,sys; x=json.load(sys.stdin); assert x["ok"] is True and x["version"] == "2.0.5"' 2>/dev/null; then ready=1; break; fi
+            sleep 1
+          done
+          test "$ready" = 1
+          test "$(sql calden-migrated 'SELECT value FROM qualification.marker')" = legacy
+          test "$(sql calden-migrated 'SHOW listen_addresses')" = 127.0.0.1
+          docker stop -t 60 calden-migrated
+          test "$(docker inspect -f '{{.State.ExitCode}}' calden-migrated)" = 0
+      - uses: docker/setup-qemu-action@v3
+      - name: Authenticate to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish qualified release image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/gigabytegrove/calden:2.0.5
+          labels: org.opencontainers.image.source=https://github.com/gigabytegrove/calden
+          provenance: true
