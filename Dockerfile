@@ -32,7 +32,7 @@ FROM postgres:17-alpine
 RUN apk add --no-cache ca-certificates tzdata tini su-exec \
     && addgroup -S calden \
     && adduser -S -G calden calden \
-    && mkdir -p /data /app \
+    && mkdir -p /data /app /run/calden-secrets \
     && chown -R calden:calden /data /app
 
 WORKDIR /app
@@ -51,6 +51,7 @@ ENV CALDEN_PORT=8787 \
     CALDEN_DATA_DIR=/data \
     CALDEN_WEB_DIR=/app/web
 
+VOLUME ["/data", "/run/calden-secrets"]
 EXPOSE 8787
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=5 \
