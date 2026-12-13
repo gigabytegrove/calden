@@ -27,9 +27,9 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -trimpath -ldflags="-s -w -X main.version=$VERSION" -o /out/calden ./cmd/calden
 
-FROM alpine:3.22
+FROM postgres:17-alpine
 
-RUN apk add --no-cache ca-certificates postgresql-client tzdata \
+RUN apk add --no-cache ca-certificates tzdata tini su-exec \
     && addgroup -S calden \
     && adduser -S -G calden calden \
     && mkdir -p /data /app \
@@ -40,12 +40,12 @@ WORKDIR /app
 COPY --from=build /out/calden /app/calden
 COPY --from=webbuild /src/web /app/web
 COPY docker-entrypoint.sh /app/docker-entrypoint.sh
+COPY docker-supervisor.sh /app/docker-supervisor.sh
 
 USER root
-RUN chmod 0755 /app/docker-entrypoint.sh /app/calden \
+RUN chmod 0755 /app/docker-entrypoint.sh /app/docker-supervisor.sh /app/calden \
     && chown -R calden:calden /app /data
 
-USER calden
 
 ENV CALDEN_PORT=8787 \
     CALDEN_DATA_DIR=/data \
@@ -56,4 +56,6 @@ EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=5 \
     CMD wget -q -O - http://127.0.0.1:8787/api/health | grep -q '"ok":true' || exit 1
 
-ENTRYPOINT ["/app/docker-entrypoint.sh"]
+STOPSIGNAL SIGTERM
+ENTRYPOINT ["/sbin/tini", "--", "/app/docker-supervisor.sh"]
+CMD []
