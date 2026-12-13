@@ -122,149 +122,25 @@ npm install
 npm run build:css
 ```
 
-## Quick install with Docker Compose
+## Single-container Docker deployment
 
-### 1. Download Calden
+Calden 2.0.5 packages the Go application and PostgreSQL 17 in one container. PostgreSQL listens only on 127.0.0.1 inside the container. No companion database or credential initialization service is required. The application and database use separate persistent volumes; the generated database password is stored with application data.
+
+**Existing installations:** Do not redeploy an old multi-container installation with the new Compose file without migrating its database and credentials. Preserve the original database and application volumes and the original password. See [single-container migration notes](docs/releases/v2.0.5.md).
+
+For a fresh source installation:
 
 ```bash
 git clone https://github.com/gigabytegrove/calden.git
 cd calden
-```
-
-### 2. Start Calden
-
-Calden does not require you to create a database password or edit an environment file for a normal installation. On the first start, Docker generates a private random database password and keeps it in the persistent `calden-secrets` volume.
-
-```bash
 docker compose up -d --build
 ```
 
-### 3. Open Calden
+Open http://YOUR-SERVER-IP:8787 and complete the guided setup. The example and Dokploy Raw Compose files also define only one service. Use the release image only after its qualification and publication.
 
-By default:
+## Updating and backups
 
-```text
-http://YOUR-SERVER-IP:8787
-```
-
-The first time Calden opens, a guided setup wizard walks you through your family name, time zone, first administrator account, and starter calendars. When setup finishes, Calden opens with useful calendars already in place.
-
-You can then add family members, change calendar access, connect Monita, and start scheduling.
-
-## Docker Compose example
-
-A complete copy-and-run example is included as:
-
-```text
-docker-compose.example.yml
-```
-
-The repository also includes the normal source deployment file:
-
-```text
-compose.yaml
-```
-
-For Docker platforms that only accept pasted Compose and do **not** clone the repository, use:
-
-```text
-docker-compose.dokploy.yml
-```
-
-That version builds Calden directly from the public GitHub repository. Dokploy does not need a local checkout, a GitHub Container Registry login, or a manually configured database password.
-
-## Dokploy
-
-Calden supports both normal Git deployments and Docker Raw deployments in Dokploy.
-
-### Recommended: Git deployment
-
-Point Dokploy at:
-
-```text
-https://github.com/gigabytegrove/calden
-```
-
-Use the repository Compose file. Because Dokploy has the repository in this mode, `build: .` can see the Calden Dockerfile and source code.
-
-### Docker Raw deployment
-
-If you create a **Docker Raw** application and paste Compose directly into Dokploy, do not use the source-build Compose file.
-
-Use:
-
-```text
-docker-compose.dokploy.yml
-```
-
-It builds directly from:
-
-```text
-https://github.com/gigabytegrove/calden.git#main
-```
-
-The Dockerfile comes from that public Git repository, so no GHCR credentials are required.
-
-No environment variables are required for a new Dokploy installation. The database password is generated automatically and persisted in the `calden-secrets` volume.
-
-You can optionally change the exposed port:
-
-```env
-CALDEN_PORT=8787
-```
-
-## Updating
-
-### Source deployment
-
-From the Calden directory:
-
-```bash
-git pull --ff-only
-docker compose up -d --build
-```
-
-Calden runs database migrations automatically when the updated container starts.
-
-### Docker Raw / Dokploy deployment
-
-Redeploy the application. Docker rebuilds Calden from the current public `main` branch and reuses the existing data volumes.
-
-No registry login is required.
-
-## Backups
-
-A complete Calden backup has three important parts:
-
-- the PostgreSQL database
-- the Calden data volume
-- the Calden secrets volume
-
-The database contains users, calendars, events, permissions, reminders, and settings.
-
-The Calden data volume contains server-generated application data such as the persistent signing secret. The `calden-secrets` volume contains the automatically generated PostgreSQL password and must be preserved with the database.
-
-For a manual PostgreSQL backup:
-
-```bash
-docker compose exec -T db pg_dump -U calden -d calden > calden-backup.sql
-```
-
-Also back up the Docker volume named:
-
-```text
-calden-data
-```
-
-For a complete container-level backup, preserve all three named volumes:
-
-```text
-calden-db
-calden-data
-calden-secrets
-```
-
-Do not remove the data volumes during a normal update.
+The built-in updater updates the application runtime, not the Docker image or Compose topology. Container architecture changes require a qualified Docker redeployment. Retain both persistent volumes, and never use a volume-removing Compose down command during an update. The application backup contains a PostgreSQL logical dump and application data. Keep off-host copies. For existing installations, retain the legacy credentials until the migration is verified.
 
 ## Monita reminders
 
@@ -297,23 +173,12 @@ Android source version 1.3.6 is available. APK builds must be compiled and signa
 
 ## Ports and storage
 
-The default browser port is:
+The application listens on 8787. Set CALDEN_PORT to change the published host port. PostgreSQL listens on internal loopback port 5432; do not publish it.
 
-```text
-8787
-```
+Persistent volumes:
 
-The container itself always listens on port `8787`. `CALDEN_PORT` changes only the host-side port exposed by Docker Compose.
-
-Persistent Docker volumes:
-
-```text
-calden-db
-calden-data
-calden-secrets
-```
-
-PostgreSQL is not published to the host by default.
+- calden-data: application data and generated database credentials
+- calden-db: PostgreSQL 17 cluster, mounted outside the application data directory
 
 ## Reverse proxy and HTTPS
 
@@ -347,79 +212,9 @@ Docker Compose uses this endpoint to confirm that the application is responding.
 
 ## Environment settings
 
-A normal Docker installation needs no environment settings. The options below are available when you want to customize the deployment.
+No settings are required for a fresh Docker deployment. CALDEN_DB_NAME and CALDEN_DB_USER default to calden; CALDEN_DB_PASSWORD is an optional first-initialization override. CALDEN_DB_PASSWORD_FILE can point to a preserved credential file when migrating. Do not set an external CALDEN_DB_HOST or CALDEN_DATABASE_URL for the self-contained image. Preserve the original database name and user during migration.
 
-| Setting | Default | Purpose |
-| --- | --- | --- |
-| `CALDEN_PORT` | `8787` | Port exposed on the Docker host |
-| `CALDEN_DB_NAME` | `calden` | PostgreSQL database name |
-| `CALDEN_DB_USER` | `calden` | PostgreSQL username |
-| `CALDEN_DB_PASSWORD` | automatically generated | Optional manual PostgreSQL password override |
-| `CALDEN_DB_HOST` | `localhost` outside Compose | Database hostname |
-| `CALDEN_DB_PORT` | `5432` | Database port |
-| `CALDEN_DB_SSLMODE` | `disable` | Database TLS mode |
-| `CALDEN_DATA_DIR` | `/data` in Docker | Persistent application-data location |
-| `CALDEN_DATABASE_URL` | unset | Advanced override for the complete PostgreSQL connection string |
-
-If `CALDEN_DATABASE_URL` is supplied, it takes priority over the individual database settings.
-
-## Troubleshooting
-
-### "failed to read dockerfile: open Dockerfile: no such file or directory"
-
-The local-source Compose file was started somewhere that does not contain the Calden repository.
-
-This commonly happens when `compose.yaml` is pasted into a Dokploy **Docker Raw** application.
-
-Use `docker-compose.dokploy.yml`. It fetches the public Calden repository as the Docker build context and does not depend on a local Dockerfile.
-
-### "unauthorized" when pulling ghcr.io/gigabytegrove/calden
-
-Older Docker Raw examples used the GitHub Container Registry image. GHCR package visibility can require authentication even when the source repository itself is public.
-
-Current Calden Docker Raw deployments do not use GHCR. Replace the old Compose with `docker-compose.dokploy.yml` and redeploy.
-
-### Database password
-
-New installations generate the database password automatically. It is stored in the persistent `calden-secrets` volume and reused across restarts and upgrades.
-
-If you are migrating an older installation that already has a manually configured PostgreSQL password, set `CALDEN_DB_PASSWORD` to that existing password before the first start of the migrated Compose stack.
-
-### The database is not ready yet
-
-The Calden container waits for PostgreSQL's health check before starting. On the first launch PostgreSQL may need several seconds to initialize.
-
-Check:
-
-```bash
-docker compose ps
-docker compose logs db
-docker compose logs calden
-```
-
-### I changed the browser port and Calden stopped responding
-
-Do not change the application's internal container port.
-
-Set only:
-
-```env
-CALDEN_PORT=YOUR-PORT
-```
-
-The Compose file maps that host port to Calden's internal port `8787`.
-
-## Development status
-
-Calden's latest stable server release is **1.4.7**. You can install updates from the built-in updater. Back up your family calendar before installing an update.
-
-This release improves wording and setup guidance without changing appointments, bills, or household settings. Server upgrades run database migrations when necessary; version 1.4.4 does not add a database migration.
-
-Current stable version:
-
-```text
-1.4.7
-```
+For startup troubleshooting use docker compose logs calden. Both PostgreSQL and application logs appear in the same container.
 
 ## Project layout
 
