@@ -33,7 +33,7 @@ RUN apk add --no-cache ca-certificates tzdata tini su-exec \
     && addgroup -S calden \
     && adduser -S -G calden calden \
     && mkdir -p /data /app /run/calden-secrets \
-    && chown -R calden:calden /data /app
+    && chown calden:calden /data
 
 WORKDIR /app
 
@@ -44,7 +44,8 @@ COPY docker-supervisor.sh /app/docker-supervisor.sh
 
 USER root
 RUN chmod 0755 /app/docker-entrypoint.sh /app/docker-supervisor.sh /app/calden \
-    && chown -R calden:calden /app /data
+    && chown -R root:root /app \
+    && chown calden:calden /data
 
 
 ENV CALDEN_PORT=8787 \
