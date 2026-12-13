@@ -6,7 +6,6 @@ import getpass
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 import sys
 import time
@@ -190,7 +189,7 @@ def main():
     old_auto = record.get("autoDeploy")
     changed_record = False
     stopped = False
-    committed = False
+    exposed = False
     try:
         api(key, "compose.update", {"composeId": compose_id, "autoDeploy": False})
         changed_record = True
@@ -209,6 +208,25 @@ def main():
         require(inspect(DB)["State"]["ExitCode"] == 0, "PostgreSQL did not shut down cleanly.")
         for target, source in source_volumes.items():
             copy_volume(source, new_volumes[target], stamp)
+        # Rehearse the exact offline cluster and application data without external traffic.
+        probe = PROJECT + "-migration-probe-" + stamp
+        try:
+            cmd = ["docker", "run", "-d", "--name", probe, "--network", "none",
+                   "--stop-timeout", "60", "-e", "CALDEN_DB_USER=" + user,
+                   "-e", "CALDEN_DB_NAME=" + name]
+            for target, volume in new_volumes.items():
+                cmd += ["-v", volume + ":" + target]
+            run(*cmd, IMAGE)
+            wait_health(probe, "2.0.5")
+            run("docker", "stop", "-t", "60", probe)
+            require(inspect(probe)["State"]["ExitCode"] == 0, "Isolated migration shutdown failed.")
+        finally:
+            run("docker", "rm", "-fv", probe, check=False)
+        # Discard only the rehearsal copies, then recopy the original stopped volumes.
+        # This prevents any isolated background job activity from entering production.
+        for target, source in source_volumes.items():
+            run("docker", "volume", "rm", new_volumes[target])
+            copy_volume(source, new_volumes[target], stamp)
         compose(directory, work / "single-compose.json", "config", "--quiet")
         # Save the new topology at the actual deployment manager, not merely on disk.
         api(key, "compose.update", {"composeId": compose_id,
@@ -217,6 +235,7 @@ def main():
         updated = api(key, "compose.one?" + urllib.parse.urlencode({"composeId": compose_id}))
         require(updated.get("composeFile") == (work / "single-compose.json").read_text(),
                 "Dokploy did not persist the replacement Compose definition.")
+        exposed = True
         compose(directory, work / "single-compose.json", "up", "-d", "--no-build", "--pull", "never",
                 "--no-deps", "calden")
         wait_health(APP, "2.0.5")
@@ -225,11 +244,10 @@ def main():
             require(mount(running, target) == volume, "Replacement volume mismatch: " + target)
         require(running["Image"] == out("docker", "image", "inspect", "-f", "{{.Id}}", IMAGE),
                 "Replacement image identity mismatch.")
-        # A failed check before this point restores the old stack and its untouched volumes.
+        # Once the public service can accept writes, do not roll back to a stale database.
         require(out("docker", "exec", APP, "sh", "-ec",
             'export PGPASSWORD="$(cat /run/calden-secrets/db-password)"; exec psql -X -w -h 127.0.0.1 -U "$CALDEN_DB_USER" -d "$CALDEN_DB_NAME" -Atqc "SHOW listen_addresses"')
             == "127.0.0.1", "Internal database is not loopback-only.")
-        committed = True
         # Old containers are already stopped; do not remove old volumes or images.
         run("docker", "rm", DB)
         secret_name = PROJECT + "-secrets-1"
@@ -245,7 +263,7 @@ def main():
         print("PASS: Calden 2.0.5, one running container, PostgreSQL internal.")
         print("Original volumes and recovery files retained:", work)
     except BaseException:
-        if not committed:
+        if not exposed:
             print("Migration failed before acceptance; restoring original deployment.", file=sys.stderr)
             if changed_record:
                 try:
@@ -262,7 +280,7 @@ def main():
                 except Exception:
                     print("CRITICAL: Automatic rollback did not complete. Recovery files: " + str(work), file=sys.stderr)
         else:
-            print("New Calden passed health checks; post-cutover housekeeping failed. Do not revert to stale data automatically.", file=sys.stderr)
+            print("The replacement may have accepted live writes; both data sets are preserved. Do not revert to stale data automatically.", file=sys.stderr)
         raise
 
 if __name__ == "__main__":
