@@ -45,6 +45,10 @@ COPY docker-supervisor.sh /app/docker-supervisor.sh
 USER root
 RUN chmod 0755 /app/docker-entrypoint.sh /app/docker-supervisor.sh /app/calden \
     && chown -R root:root /app \
+    && chmod 0755 /app \
+    && find /app/web -type d -exec chmod 0755 {} + \
+    && find /app/web -type f -exec chmod 0644 {} + \
+    && su-exec calden sh -ec 'test -r /app/web/index.html && test -r /app/web/app.js && test -r /app/web/styles.css' \
     && chown calden:calden /data
 
 
@@ -56,7 +60,8 @@ VOLUME ["/data", "/run/calden-secrets"]
 EXPOSE 8787
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=5 \
-    CMD wget -q -O - http://127.0.0.1:8787/api/health | grep -q '"ok":true' || exit 1
+    CMD (wget -q -O - http://127.0.0.1:8787/api/health | grep -q '"ok":true') \
+        && wget -q -O /dev/null http://127.0.0.1:8787/ || exit 1
 
 STOPSIGNAL SIGTERM
 ENTRYPOINT ["/sbin/tini", "--", "/app/docker-supervisor.sh"]
