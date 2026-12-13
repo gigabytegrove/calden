@@ -15,13 +15,14 @@ export CALDEN_DB_USER="${CALDEN_DB_USER:-calden}"
 export CALDEN_DB_HOST=127.0.0.1 CALDEN_DB_PORT=5432 CALDEN_DB_SSLMODE=disable
 
 install -d -m 0700 -o calden -g calden "$CALDEN_DATA_DIR"
-password_file="${CALDEN_DB_PASSWORD_FILE:-$CALDEN_DATA_DIR/.postgres-password}"
+password_file="${CALDEN_DB_PASSWORD_FILE:-/run/calden-secrets/db-password}"
 if [[ ! -s "$password_file" ]]; then
-    [[ "$password_file" == "$CALDEN_DATA_DIR/.postgres-password" ]] ||
+    [[ "$password_file" == /run/calden-secrets/db-password ]] ||
         fail "Configured legacy credential file is missing or empty."
     [[ ! -s "$PGDATA/PG_VERSION" ]] ||
         fail "Existing PostgreSQL cluster has no credential file; restore the original credentials."
-    tmp="$(mktemp "$CALDEN_DATA_DIR/.postgres-password.XXXXXX")"
+    install -d -m 0700 -o calden -g calden /run/calden-secrets
+    tmp="$(mktemp /run/calden-secrets/.db-password.XXXXXX)"
     if [[ -n "${CALDEN_DB_PASSWORD:-}" ]]; then
         printf '%s' "$CALDEN_DB_PASSWORD" > "$tmp"
     else
