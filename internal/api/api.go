@@ -58,6 +58,8 @@ type actor struct {
     ChildModules []string
     ChildLayout string
 	ExpiresAt time.Time
+	SessionID string
+	IssuedAt time.Time
 }
 
 type contextKey string
@@ -77,6 +79,8 @@ func New(cfg Config) http.Handler {
 	mux.HandleFunc("GET /api/setup/status", s.setupStatus)
 	mux.HandleFunc("POST /api/setup", s.setup)
 	mux.HandleFunc("POST /api/login", s.login)
+	mux.HandleFunc("POST /api/session/refresh", s.refreshSession)
+	mux.HandleFunc("POST /api/session/logout", s.logoutSession)
 	mux.Handle("GET /api/me", s.auth(http.HandlerFunc(s.me)))
     mux.Handle("GET /api/family/appearance", s.auth(http.HandlerFunc(s.loadFamilyAppearance)))
     mux.Handle("PUT /api/family/appearance", s.auth(s.admin(http.HandlerFunc(s.saveFamilyAppearance))))
@@ -496,6 +500,8 @@ func (s *server) setup(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 500, "Setup finished, but CalDen could not sign you in")
 		return
 	}
+	token, err = s.loginSession(w,r,token)
+	if err != nil { writeError(w,503,"Setup finished; sign-in is temporarily unavailable"); return }
 	writeJSON(w, 201, map[string]any{"token": token, "household_name": in.HouseholdName})
 }
 
@@ -522,11 +528,13 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 500, "Could not sign in")
 		return
 	}
+	token, err = s.loginSession(w,r,token)
+	if err != nil { writeError(w,503,"Sign-in is temporarily unavailable"); return }
 	writeJSON(w, 200, map[string]any{"token": token})
 }
 
 func (s *server) token(id uuid.UUID, role string) (string, error) {
-	claims := jwt.MapClaims{"sub": id.String(), "role": role, "iat": time.Now().Unix(), "exp": time.Now().Add(30 * 24 * time.Hour).Unix()}
+	claims := jwt.MapClaims{"sub": id.String(), "role": role, "jti": uuid.NewString(), "iat": time.Now().Unix(), "exp": time.Now().Add(30 * 24 * time.Hour).Unix()}
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(s.jwtSecret)
 }
 
@@ -555,24 +563,16 @@ func (s *server) auth(next http.Handler) http.Handler {
 			return
 		}
 		raw := strings.TrimSpace(strings.TrimPrefix(auth, "Bearer "))
-		token, err := jwt.Parse(raw, func(t *jwt.Token) (any, error) {
-			if t.Method != jwt.SigningMethodHS256 {
-				return nil, errors.New("invalid signing method")
-			}
-			return s.jwtSecret, nil
-		})
-		if err != nil || !token.Valid {
-			invalidSession(w, "Session expired. Please sign in again")
-			return
-		}
-		claims, ok := token.Claims.(jwt.MapClaims)
-		if !ok {
-			invalidSession(w, "Please sign in")
-			return
-		}
-		id, err := uuid.Parse(asString(claims["sub"]))
+		id, expiry, issued, sid, err := s.sessionIdentity(r.Context(), raw)
 		if err != nil {
-			invalidSession(w, "Please sign in")
+			if errors.Is(err, errSessionRefresh) {
+				w.Header().Set("X-Calden-Session-Status", "refresh")
+				writeError(w, http.StatusUnauthorized, "Access credential expired")
+			} else if errors.Is(err, errSessionInvalid) {
+				invalidSession(w, "Session expired. Please sign in again")
+			} else {
+				writeError(w, http.StatusServiceUnavailable, "Session verification is temporarily unavailable. Please retry.")
+			}
 			return
 		}
 		var role string
@@ -586,11 +586,6 @@ func (s *server) auth(next http.Handler) http.Handler {
 			invalidSession(w, "Please sign in")
 			return
 		}
-		expiry, expErr := claims.GetExpirationTime()
-        if expErr != nil || expiry == nil {
-            invalidSession(w, "Session expiration is missing")
-            return
-        }
         var childModules []string
         var childLayout string
         if isChild {
@@ -606,7 +601,7 @@ func (s *server) auth(next http.Handler) http.Handler {
             }
         }
         ctx := withActor(r.Context(), actor{ID: id, Role: role, IsChild:isChild,
-            ChildModules:childModules,ChildLayout:childLayout,ExpiresAt: expiry.Time})
+            ChildModules:childModules,ChildLayout:childLayout,ExpiresAt: expiry, SessionID: sid, IssuedAt: issued})
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

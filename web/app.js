@@ -87,7 +87,9 @@ async function apiForm(path,formData,method="POST"){
   if(!res.ok)throw new Error(body?.error||`Request failed (${res.status})`);
   return body;
 }
+window.caldenSessionIdentity=(old,marker)=>{if(state.token===old)state.token=marker};
 function setToken(token){
+  if(!token)window.CaldenSessions?.clear();
   caldenNotificationSocket?.close();
   caldenNotificationSocket=null;
   clearTimeout(caldenNotificationRetry);
@@ -1299,13 +1301,18 @@ async function loadNotifications(announce=true){
 
 let caldenNotificationSocket=null;
 let caldenNotificationRetry=null;
-function connectCaldenNotifications(){
-  if(!state.token||caldenNotificationSocket||document.hidden)return;
-  const token=state.token;
+let caldenNotificationConnecting=false;
+async function connectCaldenNotifications(){
+  if(!state.token||caldenNotificationSocket||caldenNotificationConnecting||document.hidden)return;
+  caldenNotificationConnecting=true;
+  let token=state.token;
   const address=new URL("/api/notifications/stream",location.href);
   address.protocol=address.protocol==="https:"?"wss:":"ws:";
   try{
-    const socket=new WebSocket(address.href,["calden","calden.auth."+token]);
+    const renewed=window.CaldenSessions?await window.CaldenSessions.renew(token):{token,marker:token};
+    token=renewed.marker;
+    if(state.token!==token||document.hidden||caldenNotificationSocket)return;
+    const socket=new WebSocket(address.href,["calden","calden.auth."+renewed.token]);
     caldenNotificationSocket=socket;
     socket.onmessage=()=>{
       if(state.token===token)loadNotifications(true).catch(()=>{});
@@ -1322,7 +1329,7 @@ function connectCaldenNotifications(){
     caldenNotificationSocket=null;
     clearTimeout(caldenNotificationRetry);
     caldenNotificationRetry=setTimeout(connectCaldenNotifications,10000);
-  }
+  }finally{caldenNotificationConnecting=false}
 }
 document.addEventListener("visibilitychange",()=>{
   if(document.hidden){
@@ -2218,7 +2225,7 @@ $("#login-form").addEventListener("submit",async e=>{
   try{const out=await api("/api/login",{method:"POST",body:JSON.stringify(formJSON(form))});setToken(out.token);await boot()}
   catch(err){$("#auth-error").textContent=err.message}
 });
-$("#logout").addEventListener("click",()=>{setToken("");location.reload()});
+$("#logout").addEventListener("click",async()=>{try{await api("/api/session/logout",{method:"POST"})}catch{}finally{setToken("");location.reload()}});
 $$("[data-page]").forEach(b=>{
   // Keep static href values available for open-in-new-tab and copying links.
   b.addEventListener("click",event=>{

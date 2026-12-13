@@ -68,7 +68,9 @@ func (s *server) streamNotifications(w http.ResponseWriter, r *http.Request) {
         ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
         var active,liveChild bool
         var liveRole string
-        authErr := s.db.QueryRow(ctx, "SELECT active,role,is_child FROM users WHERE id=$1", person).
+        authErr := s.db.QueryRow(ctx, `SELECT active,role,is_child FROM users WHERE id=$1 AND
+            ($2::timestamptz IS NULL OR session_not_before IS NULL OR session_not_before <= $2)
+            AND ($3 = '' OR EXISTS (SELECT 1 FROM user_sessions WHERE id::text=$3 AND user_id=$1 AND NOT revoked AND idle_expires>now()))`, person, nullableSessionTime(session.IssuedAt), session.SessionID).
             Scan(&active,&liveRole,&liveChild)
         cancel()
         if authErr != nil || !active { return }
