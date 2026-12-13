@@ -127,8 +127,13 @@ apply_pending_restore() {
 apply_pending_restore
 
 if [ -x "$CURRENT/calden" ] && [ -d "$CURRENT/web" ]; then
-  export CALDEN_WEB_DIR="$CURRENT/web"
-  exec "$CURRENT/calden" "$@"
+  image_version="$(/app/calden version | awk '/^Version: / {print $2}')"
+  runtime_version="$("$CURRENT/calden" version | awk '/^Version: / {print $2}' || true)"
+  if [ -n "$runtime_version" ] && [ "$runtime_version" != "$image_version" ] &&
+     [ "$(printf '%s\\n%s\\n' "$image_version" "$runtime_version" | sort -V | tail -n 1)" = "$runtime_version" ]; then
+    export CALDEN_WEB_DIR="$CURRENT/web"
+    exec "$CURRENT/calden" "$@"
+  fi
 fi
 
 exec /app/calden "$@"
