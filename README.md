@@ -124,7 +124,7 @@ npm run build:css
 
 ## Single-container Docker deployment
 
-Calden 2.0.5 packages the Go application and PostgreSQL 17 in one container. PostgreSQL listens only on 127.0.0.1 inside the container. No companion database or credential initialization service is required. The application and database use separate persistent volumes; the generated database password is stored with application data.
+Calden 2.0.5 packages the Go application and PostgreSQL 17 in one container. PostgreSQL listens only on 127.0.0.1 inside the container. No companion database or credential initialization service is required. The application, database and generated database password use separate persistent volumes. Keeping credentials outside application backups prevents a restore from overwriting the database password.
 
 **Existing installations:** Do not redeploy an old multi-container installation with the new Compose file without migrating its database and credentials. Preserve the original database and application volumes and the original password. See [single-container migration notes](docs/releases/v2.0.5.md).
 
@@ -140,7 +140,7 @@ Open http://YOUR-SERVER-IP:8787 and complete the guided setup. The example and D
 
 ## Updating and backups
 
-The built-in updater updates the application runtime, not the Docker image or Compose topology. Container architecture changes require a qualified Docker redeployment. Retain both persistent volumes, and never use a volume-removing Compose down command during an update. The application backup contains a PostgreSQL logical dump and application data. Keep off-host copies. For existing installations, retain the legacy credentials until the migration is verified.
+The built-in updater updates the application runtime, not the Docker image or Compose topology. Container architecture changes require a qualified Docker redeployment. Retain all three persistent volumes, and never use a volume-removing Compose down command during an update. The application backup contains a PostgreSQL logical dump and application data. Keep off-host copies. For existing installations, retain the legacy credentials until the migration is verified.
 
 ## Monita reminders
 
@@ -177,7 +177,8 @@ The application listens on 8787. Set CALDEN_PORT to change the published host po
 
 Persistent volumes:
 
-- calden-data: application data and generated database credentials
+- calden-data: application data
+- calden-secrets: generated database credentials, separate from restorable application data
 - calden-db: PostgreSQL 17 cluster, mounted outside the application data directory
 
 ## Reverse proxy and HTTPS
