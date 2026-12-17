@@ -16,6 +16,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+var errGmailBadRequest = errors.New("Gmail rejected request")
+
 const gmailAPI = "https://gmail.googleapis.com/gmail/v1/users/me/messages"
 
 func gmailGet(ctx context.Context, access, target string, limit int64, out any) error {
@@ -29,6 +31,9 @@ func gmailGet(ctx context.Context, access, target string, limit int64, out any) 
 		return err
 	}
 	defer res.Body.Close()
+	if res.StatusCode == 400 {
+		return errGmailBadRequest
+	}
 	if res.StatusCode == 401 {
 		return errGmailReconnect
 	}
@@ -147,6 +152,10 @@ func (s *server) scanGmailMailbox(ctx context.Context, c gmailConfig, j gmailJob
 		Next string `json:"nextPageToken"`
 	}
 	if err = gmailGet(ctx, token.AccessToken, gmailAPI+"?"+query.Encode(), 1<<20, &page); err != nil {
+		if j.Cursor != "" && errors.Is(err, errGmailBadRequest) {
+			_, e := s.db.Exec(ctx, "UPDATE gmail_mail_connections SET sealed_cursor='',next_scan=now()+interval '1 minute',last_error='Mailbox pagination restarted; previously seen messages will be skipped.' WHERE owner_id=$1 AND scan_token=$2 AND enabled", j.Owner, j.Token)
+			return e
+		}
 		return err
 	}
 	imported := 0

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/jpeg"
@@ -15,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gigabytegrove/calden/internal/secrets"
 	"github.com/gigabytegrove/calden/internal/store"
 	"github.com/google/uuid"
 )
@@ -270,5 +272,163 @@ func TestPackageDatabaseIntegrationProvider(t *testing.T) {
 	}
 	if len(rec.Result().Cookies()) != 1 || !rec.Result().Cookies()[0].HttpOnly || !rec.Result().Cookies()[0].Secure {
 		t.Fatal("oauth binding not secured")
+	}
+}
+
+func TestPackageDatabaseIntegrationDeliveryImages(t *testing.T) {
+	uri := os.Getenv("CALDEN_TEST_DATABASE_URL")
+	if uri == "" {
+		t.Skip("set CALDEN_TEST_DATABASE_URL to isolated PostgreSQL")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	db, e := store.Open(ctx, uri)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer db.Close()
+	if e = store.Migrate(ctx, db); e != nil {
+		t.Fatal(e)
+	}
+	owner, other := uuid.New(), uuid.New()
+	for _, id := range []uuid.UUID{owner, other} {
+		if _, e = db.Exec(ctx, "INSERT INTO users(id,username,display_name,password_hash,initials,role) VALUES($1,$2,'Tester','test','T','admin')", id, id.String()); e != nil {
+			t.Fatal(e)
+		}
+		defer db.Exec(ctx, "DELETE FROM users WHERE id=$1", id)
+	}
+	if _, e = db.Exec(ctx, "UPDATE app_settings SET value='true' WHERE key='packages_enabled'"); e != nil {
+		t.Fatal(e)
+	}
+	s := &server{db: db, jwtSecret: []byte(strings.Repeat("a", 48))}
+	raw := strings.ReplaceAll(packageDigestFixture(t, time.Now()), "digest@email.informeddelivery.usps.com", "notify@ups.com")
+	raw = strings.Replace(raw, "Your Informed Delivery Daily Digest", "Your package has been delivered", 1)
+	raw = strings.Replace(raw, "<html>", "<html>Tracking: 1Z999AA10123456784 ", 1)
+	got, e := s.storePackageMailRaw(ctx, owner, raw)
+	if e != nil || got.Created != 1 || got.Images != 0 {
+		t.Fatalf("without opt-in: %#v %v", got, e)
+	}
+	if _, e = db.Exec(ctx, "INSERT INTO package_mail_preferences(owner_id,delivery_photos) VALUES($1,true)", owner); e != nil {
+		t.Fatal(e)
+	}
+	got, e = s.storePackageMailRaw(ctx, owner, raw)
+	if e != nil || got.Images != 1 {
+		t.Fatalf("with opt-in: %#v %v", got, e)
+	}
+	got, e = s.storePackageMailRaw(ctx, owner, raw)
+	if e != nil || got.Images != 0 {
+		t.Fatalf("duplicate: %#v %v", got, e)
+	}
+	var id, photo uuid.UUID
+	if e = db.QueryRow(ctx, "SELECT s.id,p.id FROM package_shipments s JOIN package_delivery_photos p ON p.shipment_id=s.id WHERE s.owner_id=$1", owner).Scan(&id, &photo); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = db.Exec(ctx, "UPDATE package_shipments SET shared=true WHERE id=$1", id); e != nil {
+		t.Fatal(e)
+	}
+	for _, test := range []struct {
+		user uuid.UUID
+		code int
+	}{{other, 404}, {owner, 200}} {
+		req := httptest.NewRequest("GET", "/api/packages/"+id.String()+"/delivery-photos/"+photo.String(), nil).WithContext(withActor(ctx, actor{ID: test.user, Role: "admin"}))
+		req.SetPathValue("id", id.String())
+		req.SetPathValue("photo", photo.String())
+		rec := httptest.NewRecorder()
+		s.getPackageDeliveryPhoto(rec, req)
+		if rec.Code != test.code {
+			t.Fatalf("privacy: expected %d got %d", test.code, rec.Code)
+		}
+	}
+	req := httptest.NewRequest("PUT", "/api/packages/mail-preferences", strings.NewReader(`{"carriers":["ups"],"delivery_photos":false}`)).WithContext(withActor(ctx, actor{ID: owner, Role: "admin"}))
+	rec := httptest.NewRecorder()
+	s.savePackageMailPreferences(rec, req)
+	var count int
+	if rec.Code != 200 {
+		t.Fatalf("disable: %d %s", rec.Code, rec.Body.String())
+	}
+	if e = db.QueryRow(ctx, "SELECT count(*) FROM package_delivery_photos WHERE shipment_id=$1", id).Scan(&count); e != nil || count != 0 {
+		t.Fatalf("photo deletion: %d %v", count, e)
+	}
+}
+
+func TestPackageDatabaseIntegrationMonita(t *testing.T) {
+	uri := os.Getenv("CALDEN_TEST_DATABASE_URL")
+	if uri == "" {
+		t.Skip("set CALDEN_TEST_DATABASE_URL")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	db, e := store.Open(ctx, uri)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer db.Close()
+	if e = store.Migrate(ctx, db); e != nil {
+		t.Fatal(e)
+	}
+	owner := uuid.New()
+	if _, e = db.Exec(ctx, "INSERT INTO users(id,username,display_name,password_hash,initials,role) VALUES($1,$2,'Tester','test','T','admin')", owner, owner.String()); e != nil {
+		t.Fatal(e)
+	}
+	defer db.Exec(ctx, "DELETE FROM users WHERE id=$1", owner)
+	if _, e = db.Exec(ctx, "UPDATE app_settings SET value='true' WHERE key='packages_enabled'"); e != nil {
+		t.Fatal(e)
+	}
+	messages := make(chan string, 5)
+	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		data, _ := io.ReadAll(r.Body)
+		if r.URL.Path != "/service/application/42/message" || r.Header.Get("Authorization") != "Bearer SA.test" {
+			w.WriteHeader(400)
+			return
+		}
+		messages <- string(data)
+		w.WriteHeader(200)
+	}))
+	defer mock.Close()
+	s := &server{db: db, jwtSecret: []byte(strings.Repeat("a", 48))}
+	token, e := secrets.Seal(s.jwtSecret, "SA.test")
+	if e != nil {
+		t.Fatal(e)
+	}
+	cfg, _ := json.Marshal(monitaSettings{ServerURL: mock.URL, Token: token, ChannelID: 42, Enabled: true})
+	integration := uuid.New()
+	if _, e = db.Exec(ctx, "INSERT INTO integrations(id,kind,name,config,enabled) VALUES($1,'monita','Test Monita',$2,true)", integration, cfg); e != nil {
+		t.Fatal(e)
+	}
+	defer db.Exec(ctx, "DELETE FROM integrations WHERE id=$1", integration)
+	notify := func(status string) {
+		t.Helper()
+		tx, e := db.Begin(ctx)
+		if e != nil {
+			t.Fatal(e)
+		}
+		defer tx.Rollback(ctx)
+		if e = packageNotify(ctx, tx, owner, status, false); e != nil {
+			t.Fatal(e)
+		}
+		if e = tx.Commit(ctx); e != nil {
+			t.Fatal(e)
+		}
+	}
+	notify("out_for_delivery")
+	s.processPackageMonita(ctx)
+	if len(messages) != 0 {
+		t.Fatal("sent without consent")
+	}
+	if _, e = db.Exec(ctx, "INSERT INTO package_mail_preferences(owner_id,monita_alerts) VALUES($1,true)", owner); e != nil {
+		t.Fatal(e)
+	}
+	notify("delivered")
+	s.processPackageMonita(ctx)
+	s.processPackageMonita(ctx)
+	if len(messages) != 1 {
+		t.Fatalf("expected one submission, got %d", len(messages))
+	}
+	if data := <-messages; !strings.Contains(data, "Package delivered") || strings.Contains(data, owner.String()) {
+		t.Fatalf("unexpected alert: %s", data)
+	}
+	var outcome string
+	if e = db.QueryRow(ctx, "SELECT outcome FROM package_monita_outbox WHERE owner_id=$1", owner).Scan(&outcome); e != nil || outcome != "sent" {
+		t.Fatalf("outbox: %q %v", outcome, e)
 	}
 }

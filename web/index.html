@@ -1339,6 +1339,7 @@
       <a id="package-track-link" class="button secondary hidden" target="_blank" rel="noopener noreferrer">Track with carrier</a>
       <span class="grow"></span><button type="submit" class="button" id="package-save">Save package</button>
     </div>
+    <section id="package-delivery-photo-panel" class="hidden"><h3>Delivery email images</h3><p class="muted">Private embedded attachments, not verified delivery evidence.</p><p id="package-delivery-photo-status" role="status"></p><div id="package-delivery-photo-images" class="package-mail-images"></div></section>
     <div id="package-history-panel" class="hidden"><h3>Status history</h3><div id="package-history"></div></div>
   </form>
 </dialog>
@@ -1386,6 +1387,8 @@
         <label class="family-inline-check"><input name="carrier" type="checkbox" value="amazon"> Amazon Logistics</label>
         <label class="family-inline-check"><input name="mail_previews" type="checkbox"> Save private USPS digest images for 30 days</label>
         <label class="family-inline-check"><input name="provider_tracking" type="checkbox"> Enable optional Ship24 tracking updates (sends tracking numbers and carrier to Ship24)</label>
+        <label class="family-inline-check"><input name="delivery_photos" type="checkbox"> Save private embedded delivery confirmation images for 30 days</label>
+        <label class="family-inline-check"><input name="monita_alerts" type="checkbox"> Send generic package status alerts to the configured Monita channel (other channel members may see these)</label>
         <button class="button" type="submit">Save discovery settings</button>
         <p id="package-discovery-status" role="status" class="status-line"></p>
       </form>

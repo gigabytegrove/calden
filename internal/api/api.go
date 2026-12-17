@@ -167,6 +167,8 @@ func New(cfg Config) http.Handler {
     mux.Handle("POST /api/packages", s.auth(http.HandlerFunc(s.createPackage)))
     mux.Handle("GET /api/packages/{id}", s.auth(http.HandlerFunc(s.getPackage)))
     mux.Handle("GET /api/packages/{id}/history", s.auth(http.HandlerFunc(s.packageHistory)))
+    mux.Handle("GET /api/packages/{id}/delivery-photos", s.auth(http.HandlerFunc(s.listPackageDeliveryPhotos)))
+    mux.Handle("GET /api/packages/{id}/delivery-photos/{photo}", s.auth(http.HandlerFunc(s.getPackageDeliveryPhoto)))
     mux.Handle("PUT /api/packages/{id}", s.auth(http.HandlerFunc(s.updatePackage)))
     mux.Handle("DELETE /api/packages/{id}", s.auth(http.HandlerFunc(s.archivePackage)))
     mux.Handle("DELETE /api/packages/{id}/permanent", s.auth(http.HandlerFunc(s.deletePackagePermanently)))

@@ -21,7 +21,7 @@ test("mail preview renders only authorized API image content and private setting
  w.api=async(path,opts)=>{
   if(path.endsWith("mail-preferences")){
    if(opts){saved=JSON.parse(opts.body);return saved}
-   return {carriers:["usps","ups"],mail_previews:true,provider_tracking:false};
+   return {carriers:["usps","ups"],mail_previews:true,provider_tracking:false,delivery_photos:false,monita_alerts:false};
   }
   if(path.endsWith("mail-previews"))return {items:[{id:"preview",date:"2026-12-17"}]};
   if(path.endsWith("/preview"))return {jpeg_base64:"AAAA"};
@@ -36,9 +36,11 @@ test("mail preview renders only authorized API image content and private setting
  const form=w.document.getElementById("package-discovery-form");
  assert.equal(form.elements.namedItem("mail_previews").checked,true);
  form.elements.namedItem("provider_tracking").checked=true;
+ form.elements.namedItem("delivery_photos").checked=true;
+ form.elements.namedItem("monita_alerts").checked=true;
  form.dispatchEvent(new w.Event("submit",{cancelable:true}));
  await new Promise(resolve=>setTimeout(resolve,10));
- assert.deepEqual(saved,{carriers:["ups","usps"],mail_previews:true,provider_tracking:true});
+ assert.deepEqual(saved,{carriers:["ups","usps"],mail_previews:true,provider_tracking:true,delivery_photos:true,monita_alerts:true});
  w.state.me={id:"another",role:"restricted"};await w.caldenPackageMail.load();
  assert.equal(w.document.querySelectorAll("#package-mail-images img").length,0);
  dom.window.close();

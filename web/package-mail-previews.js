@@ -48,6 +48,8 @@
    form.querySelectorAll('[name="carrier"]').forEach(el=>el.checked=data.carriers.includes(el.value));
    form.elements.namedItem("mail_previews").checked=data.mail_previews;
    form.elements.namedItem("provider_tracking").checked=data.provider_tracking;
+   form.elements.namedItem("delivery_photos").checked=data.delivery_photos;
+   form.elements.namedItem("monita_alerts").checked=data.monita_alerts;
    prefStatus.textContent="";
    controls.forEach(el=>el.disabled=false);
   }catch(err){if(who===identity()&&dialog.open)prefStatus.textContent=err.message}
@@ -56,7 +58,7 @@
   e.preventDefault();if(!allowed())return;
   const who=identity(),button=form.querySelector("button");button.disabled=true;
   try{
-   await api("/api/packages/mail-preferences",{method:"PUT",body:JSON.stringify({carriers:[...form.querySelectorAll('[name="carrier"]:checked')].map(el=>el.value),mail_previews:form.elements.namedItem("mail_previews").checked,provider_tracking:form.elements.namedItem("provider_tracking").checked})});
+   await api("/api/packages/mail-preferences",{method:"PUT",body:JSON.stringify({carriers:[...form.querySelectorAll('[name="carrier"]:checked')].map(el=>el.value),mail_previews:form.elements.namedItem("mail_previews").checked,provider_tracking:form.elements.namedItem("provider_tracking").checked,delivery_photos:form.elements.namedItem("delivery_photos").checked,monita_alerts:form.elements.namedItem("monita_alerts").checked})});
    if(who===identity()){prefStatus.textContent="Discovery settings saved.";load()}
   }catch(err){if(who===identity())prefStatus.textContent=err.message}finally{button.disabled=false}
  });

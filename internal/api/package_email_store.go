@@ -55,11 +55,15 @@ func (s *server) storePackageMail(ctx context.Context, owner uuid.UUID, raw stri
 			return out, err
 		}
 	}
+	// Serialize preference changes with mail ingestion before touching shipment rows.
+	if _, err = tx.Exec(ctx, "SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE", owner); err != nil {
+		return out, err
+	}
 	prefs, err := loadPackageMailPreferences(ctx, tx, owner)
 	if err != nil {
 		return out, err
 	}
-	observation := observePackageMail(raw, found, prefs.MailPreviews && prefs.includes("usps"))
+	observation := observePackageMail(raw, found, prefs.MailPreviews && prefs.includes("usps"), prefs.DeliveryPhotos)
 	expectedDate := ""
 	if len(found) == 1 && observation.DigestDate == "" {
 		expectedDate = extractPackageEstimatedDate(raw)
@@ -141,10 +145,31 @@ func (s *server) storePackageMail(ctx context.Context, owner uuid.UUID, raw stri
 			}
 		}
 	}
+	if len(observation.Photos) > 0 && len(found) == 1 && prefs.includes(found[0].Carrier) {
+		var shipment uuid.UUID
+		e := tx.QueryRow(ctx, "SELECT id FROM package_shipments WHERE owner_id=$1 AND carrier=$2 AND upper(tracking_number)=$3 AND NOT archived FOR UPDATE", owner, found[0].Carrier, found[0].TrackingNumber).Scan(&shipment)
+		if e != nil && !errors.Is(e, pgx.ErrNoRows) {
+			return out, e
+		}
+		if e == nil {
+			for _, data := range observation.Photos {
+				sealed, e := secrets.Seal(s.jwtSecret, base64.StdEncoding.EncodeToString(data))
+				if e != nil {
+					return out, e
+				}
+				tag, e := tx.Exec(ctx, `INSERT INTO package_delivery_photos(shipment_id,observed_date,image_hash,sealed_image)
+      SELECT $1,$2::date,$3,$4 WHERE (SELECT count(*) FROM package_delivery_photos WHERE shipment_id=$1)<10 ON CONFLICT DO NOTHING`, shipment, observation.Observed.Format("2006-01-02"), packagePreviewHash(data), sealed)
+				if e != nil {
+					return out, e
+				}
+				out.Images += int(tag.RowsAffected())
+			}
+		}
+	}
 	if len(observation.Images) > 0 {
 		out.Found++
 		// Serialize per-owner image storage and keep the retained digest history bounded.
-		if _, err = tx.Exec(ctx, "SELECT id FROM users WHERE id=$1 FOR UPDATE", owner); err != nil {
+		if _, err = tx.Exec(ctx, "SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE", owner); err != nil {
 			return out, err
 		}
 		var stillEnabled bool

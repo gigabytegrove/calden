@@ -123,6 +123,36 @@
       ).join("")+'</ol>':'<p class="muted">No status changes yet.</p>';
     }catch(err){host.textContent="Could not load history: "+err.message}
   }
+  let photoGeneration=0;
+  function clearDeliveryPhotos(){
+    photoGeneration++;
+    $("#package-delivery-photo-panel").classList.add("hidden");
+    $("#package-delivery-photo-images").replaceChildren();
+    $("#package-delivery-photo-status").textContent="";
+  }
+  async function deliveryPhotos(p){
+    clearDeliveryPhotos();
+    if(!p||!canWrite())return;
+    const generation=photoGeneration,who=state.me?.id+"|"+state.token;
+    const valid=()=>generation===photoGeneration&&who===(state.me?.id+"|"+state.token)&&enabled()&&$("#package-dialog").open;
+    const path="/api/packages/"+encodeURIComponent(p.id)+"/delivery-photos";
+    const panel=$("#package-delivery-photo-panel"),host=$("#package-delivery-photo-images"),status=$("#package-delivery-photo-status");
+    try{
+      const data=await api(path);
+      if(!valid()||!data.items?.length)return;
+      panel.classList.remove("hidden");status.textContent="Loading images…";
+      for(const [i,item] of data.items.slice(0,10).entries()){
+        const image=await api(path+"/"+encodeURIComponent(item.id));
+        if(!valid())return;
+        if(!/^[A-Za-z0-9+/]+={0,2}$/.test(image.jpeg_base64)||image.jpeg_base64.length>350000)throw Error("Invalid image");
+        const img=document.createElement("img");img.src="data:image/jpeg;base64,"+image.jpeg_base64;img.alt="Delivery email image "+(i+1)+" dated "+item.date;host.append(img);
+      }
+      if(valid())status.textContent="";
+    }catch(err){if(valid()&&!panel.classList.contains("hidden"))status.textContent="Some delivery images could not be loaded."}
+  }
+  $("#package-dialog").addEventListener("close",clearDeliveryPhotos);
+  let photoIdentity=state.me?.id+"|"+state.token;
+  setInterval(()=>{const who=state.me?.id+"|"+state.token;if(who!==photoIdentity||!enabled()){photoIdentity=who;clearDeliveryPhotos()}},1000);
   function openPackage(id=""){
     const p=[...shipments,...archivedShipments].find(item=>item.id===id);
     if(id&&!p)return;
@@ -146,6 +176,7 @@
     $("#package-history-panel").classList.toggle("hidden",!p);
     if(p)historyFor(p.id);
     $("#package-dialog").showModal();
+    deliveryPhotos(p);
     if(writable)formValue(form,"label").focus();
   }
   async function save(event){

@@ -28,6 +28,7 @@ type packageMailObservation struct {
 	Observed              time.Time
 	DigestDate            string
 	Images                [][]byte
+	Photos                [][]byte
 }
 
 // Sender domains are a classification hint, NOT authentication. Only a
@@ -62,7 +63,7 @@ var packageSubjectStatuses = []struct {
 }
 var packageNegativeDelivery = regexp.MustCompile(`(?i)\b(?:not delivered|not yet delivered|will be delivered|scheduled to be delivered|could not be delivered|wasn't delivered|undelivered)\b`)
 
-func observePackageMail(raw string, found []incomingPackage, previews bool) packageMailObservation {
+func observePackageMail(raw string, found []incomingPackage, previews bool, photos ...bool) packageMailObservation {
 	var out packageMailObservation
 	msg, err := mail.ReadMessage(strings.NewReader(raw))
 	if err != nil {
@@ -99,12 +100,20 @@ func observePackageMail(raw string, found []incomingPackage, previews bool) pack
 		return out
 	}
 	out.Date = extractPackageEstimatedDate(raw)
-	out.Window = extractPackageDeliveryWindow(subject + " " + readPackageMailBody(msg.Header.Get("Content-Type"), msg.Header.Get("Content-Transfer-Encoding"), msg.Body))
+	body, e := io.ReadAll(io.LimitReader(msg.Body, packageMailMaxMessage+1))
+	if e != nil || len(body) > packageMailMaxMessage {
+		return out
+	}
+	out.Window = extractPackageDeliveryWindow(subject + " " + readPackageMailBody(msg.Header.Get("Content-Type"), msg.Header.Get("Content-Transfer-Encoding"), bytes.NewReader(body)))
 	for _, entry := range packageSubjectStatuses {
 		if entry.Pattern.MatchString(subject) && !(entry.Status == "delivered" && packageNegativeDelivery.MatchString(subject)) {
 			out.Status = entry.Status
 			break
 		}
+	}
+	if len(photos) > 0 && photos[0] && out.Status == "delivered" && !date.Before(time.Now().AddDate(0, 0, -30)) {
+		count := 0
+		collectPackageImages(msg.Header.Get("Content-Type"), msg.Header.Get("Content-Transfer-Encoding"), bytes.NewReader(body), 0, &count, &out.Photos)
 	}
 	return out
 }

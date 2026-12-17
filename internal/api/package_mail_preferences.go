@@ -14,6 +14,8 @@ type packageMailPreferences struct {
 	Carriers         []string `json:"carriers"`
 	MailPreviews     bool     `json:"mail_previews"`
 	ProviderTracking bool     `json:"provider_tracking"`
+	DeliveryPhotos   bool     `json:"delivery_photos"`
+	MonitaAlerts     bool     `json:"monita_alerts"`
 }
 
 func (p packageMailPreferences) includes(carrier string) bool {
@@ -28,7 +30,7 @@ func loadPackageMailPreferences(ctx context.Context, db interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }, owner uuid.UUID) (packageMailPreferences, error) {
 	p := packageMailPreferences{Carriers: []string{"ups", "fedex", "usps", "amazon"}}
-	err := db.QueryRow(ctx, "SELECT carriers,mail_previews,provider_tracking FROM package_mail_preferences WHERE owner_id=$1", owner).Scan(&p.Carriers, &p.MailPreviews, &p.ProviderTracking)
+	err := db.QueryRow(ctx, "SELECT carriers,mail_previews,provider_tracking,delivery_photos,monita_alerts FROM package_mail_preferences WHERE owner_id=$1", owner).Scan(&p.Carriers, &p.MailPreviews, &p.ProviderTracking, &p.DeliveryPhotos, &p.MonitaAlerts)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return packageMailPreferences{Carriers: []string{"ups", "fedex", "usps", "amazon"}}, nil
 	}
@@ -81,13 +83,13 @@ func (s *server) savePackageMailPreferences(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	defer tx.Rollback(r.Context())
-	_, e = tx.Exec(r.Context(), "SELECT id FROM users WHERE id=$1 FOR UPDATE", currentActor(r).ID)
+	_, e = tx.Exec(r.Context(), "SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE", currentActor(r).ID)
 	if e != nil {
 		writeError(w, 500, "Could not save discovery settings")
 		return
 	}
-	_, e = tx.Exec(r.Context(), `INSERT INTO package_mail_preferences(owner_id,carriers,mail_previews,provider_tracking) VALUES($1,$2,$3,$4)
- ON CONFLICT(owner_id) DO UPDATE SET carriers=EXCLUDED.carriers,mail_previews=EXCLUDED.mail_previews,provider_tracking=EXCLUDED.provider_tracking`, currentActor(r).ID, p.Carriers, p.MailPreviews, p.ProviderTracking)
+	_, e = tx.Exec(r.Context(), `INSERT INTO package_mail_preferences(owner_id,carriers,mail_previews,provider_tracking,delivery_photos,monita_alerts) VALUES($1,$2,$3,$4,$5,$6)
+ ON CONFLICT(owner_id) DO UPDATE SET carriers=EXCLUDED.carriers,mail_previews=EXCLUDED.mail_previews,provider_tracking=EXCLUDED.provider_tracking,delivery_photos=EXCLUDED.delivery_photos,monita_alerts=EXCLUDED.monita_alerts`, currentActor(r).ID, p.Carriers, p.MailPreviews, p.ProviderTracking, p.DeliveryPhotos, p.MonitaAlerts)
 	if e != nil {
 		writeError(w, 500, "Could not save discovery settings")
 		return
@@ -95,6 +97,18 @@ func (s *server) savePackageMailPreferences(w http.ResponseWriter, r *http.Reque
 	if !p.MailPreviews {
 		if _, e = tx.Exec(r.Context(), "DELETE FROM package_mail_previews WHERE owner_id=$1", currentActor(r).ID); e != nil {
 			writeError(w, 500, "Could not clear previews")
+			return
+		}
+	}
+	if !p.DeliveryPhotos {
+		if _, e = tx.Exec(r.Context(), "DELETE FROM package_delivery_photos WHERE shipment_id IN (SELECT id FROM package_shipments WHERE owner_id=$1)", currentActor(r).ID); e != nil {
+			writeError(w, 500, "Could not clear delivery images")
+			return
+		}
+	}
+	if !p.MonitaAlerts {
+		if _, e = tx.Exec(r.Context(), "DELETE FROM package_monita_outbox WHERE owner_id=$1 AND attempted_at IS NULL", currentActor(r).ID); e != nil {
+			writeError(w, 500, "Could not cancel pending alerts")
 			return
 		}
 	}

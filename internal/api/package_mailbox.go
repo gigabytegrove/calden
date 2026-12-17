@@ -118,6 +118,7 @@ func StartPackageMailSync(ctx context.Context,db *pgxpool.Pool,master []byte){
 }
 func processDuePackageMailboxes(ctx context.Context,db *pgxpool.Pool,master []byte){
  _,_=db.Exec(ctx,"DELETE FROM package_mail_previews WHERE digest_date<CURRENT_DATE-30")
+ _,_=db.Exec(ctx,"DELETE FROM package_delivery_photos WHERE observed_date<CURRENT_DATE-30")
  rows,err:=db.Query(ctx,`WITH due AS (
    SELECT m.owner_id FROM package_mailboxes m JOIN users u ON u.id=m.owner_id
    WHERE m.enabled AND m.next_scan<=now() AND u.active AND u.role!='restricted' AND NOT u.is_child
