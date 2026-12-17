@@ -141,7 +141,7 @@ func New(cfg Config) http.Handler {
     mux.Handle("GET /api/packages/mail-preferences", s.auth(http.HandlerFunc(s.getPackageMailPreferences)))
     mux.Handle("PUT /api/packages/mail-preferences", s.auth(http.HandlerFunc(s.savePackageMailPreferences)))
     mux.Handle("GET /api/packages/mail-previews", s.auth(http.HandlerFunc(s.listPackageMailPreviews)))
-    mux.Handle("GET /api/packages/mail-previews/{id}", s.auth(http.HandlerFunc(s.getPackageMailPreview)))
+    mux.Handle("GET /api/packages/mail-previews/image/{id}", s.auth(http.HandlerFunc(s.getPackageMailPreview)))
     mux.Handle("DELETE /api/packages/mail-previews", s.auth(http.HandlerFunc(s.clearPackageMailPreviews)))
     mux.Handle("GET /api/packages/mailbox", s.auth(http.HandlerFunc(s.packageMailboxInfo)))
     mux.Handle("GET /api/integrations/microsoft-mail/config", s.auth(s.admin(http.HandlerFunc(s.microsoftMailConfig))))

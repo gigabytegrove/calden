@@ -24,7 +24,7 @@ test("mail preview renders only authorized API image content and private setting
    return {carriers:["usps","ups"],mail_previews:true,provider_tracking:false,delivery_photos:false,monita_alerts:false};
   }
   if(path.endsWith("mail-previews"))return {items:[{id:"preview",date:"2026-12-17"}]};
-  if(path.endsWith("/preview"))return {jpeg_base64:"AAAA"};
+  if(path==="/api/packages/mail-previews/image/preview")return {jpeg_base64:"AAAA"};
   throw Error("unexpected route "+path);
  };
  w.eval(read("web/package-mail-previews.js"));

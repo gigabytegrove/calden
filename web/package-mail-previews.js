@@ -13,7 +13,7 @@
   status.textContent=list.length?"Loading digest images…":"No embedded mail images for this date.";
   for(const [index,item] of list.entries()){
    try{
-    const data=await api("/api/packages/mail-previews/"+encodeURIComponent(item.id));
+    const data=await api("/api/packages/mail-previews/image/"+encodeURIComponent(item.id));
     if(version!==generation||who!==identity()||!allowed())return;
     if(!/^[A-Za-z0-9+/]+={0,2}$/.test(data.jpeg_base64)||data.jpeg_base64.length>350000)throw Error("Invalid image");
     const img=document.createElement("img");img.src="data:image/jpeg;base64,"+data.jpeg_base64;

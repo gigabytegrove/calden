@@ -181,7 +181,7 @@ func TestPackageDatabaseIntegrationAutomatic(t *testing.T) {
 	if err = db.QueryRow(ctx, "SELECT id FROM package_mail_previews WHERE owner_id=$1", owner).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
-	request := httptest.NewRequest("GET", "/api/packages/mail-previews/"+id.String(), nil).WithContext(withActor(ctx, actor{ID: other, Role: "admin"}))
+	request := httptest.NewRequest("GET", "/api/packages/mail-previews/image/"+id.String(), nil).WithContext(withActor(ctx, actor{ID: other, Role: "admin"}))
 	request.SetPathValue("id", id.String())
 	rec := httptest.NewRecorder()
 	s.getPackageMailPreview(rec, request)
