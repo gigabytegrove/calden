@@ -36,7 +36,7 @@ var personalExportSections=map[string][]personalExportTable{
   {"busy_time",`SELECT to_jsonb(x) FROM (SELECT id,starts_at,ends_at,label,created_at FROM scheduling_busy_blocks WHERE user_id=$1 ORDER BY starts_at,id LIMIT 10001) x`},
  },
  "packages":{
-  {"packages",`SELECT to_jsonb(x) FROM (SELECT id,label,carrier,tracking_number,status,status_source,expected_date,delivered_at,notes,archived,shared,created_at,updated_at
+  {"packages",`SELECT to_jsonb(x) FROM (SELECT id,label,carrier,tracking_number,status,status_source,expected_date,delivery_window,sender_name,delivered_at,notes,archived,shared,created_at,updated_at
      FROM package_shipments WHERE owner_id=$1 ORDER BY created_at,id LIMIT 10001) x`},
   {"package_history",`SELECT to_jsonb(x) FROM (SELECT h.shipment_id,h.status,h.detail,h.source,h.occurred_at FROM package_checkpoints h
      JOIN package_shipments p ON p.id=h.shipment_id WHERE p.owner_id=$1 ORDER BY h.occurred_at,h.id LIMIT 10001) x`},

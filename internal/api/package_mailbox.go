@@ -117,12 +117,13 @@ func StartPackageMailSync(ctx context.Context,db *pgxpool.Pool,master []byte){
  }()
 }
 func processDuePackageMailboxes(ctx context.Context,db *pgxpool.Pool,master []byte){
+ _,_=db.Exec(ctx,"DELETE FROM package_mail_previews WHERE digest_date<CURRENT_DATE-30")
  rows,err:=db.Query(ctx,`WITH due AS (
    SELECT m.owner_id FROM package_mailboxes m JOIN users u ON u.id=m.owner_id
    WHERE m.enabled AND m.next_scan<=now() AND u.active AND u.role!='restricted' AND NOT u.is_child
     AND COALESCE((SELECT value='true' FROM app_settings WHERE key='packages_enabled'),false)
    ORDER BY m.next_scan LIMIT 4 FOR UPDATE OF m SKIP LOCKED
- ) UPDATE package_mailboxes m SET next_scan=now()+interval '15 minutes'
+ ) UPDATE package_mailboxes m SET next_scan=now()+interval '5 minutes'
    FROM due WHERE m.owner_id=due.owner_id
    RETURNING m.owner_id,m.hostname,m.username,m.encrypted_password,m.uid_validity,m.last_uid`)
  if err!=nil{return}
@@ -134,12 +135,13 @@ func processDuePackageMailboxes(ctx context.Context,db *pgxpool.Pool,master []by
   deadline,cancel:=context.WithTimeout(ctx,55*time.Second)
   s:=&server{db:db,jwtSecret:master}
   stored,e:=secrets.Open(master,job.EncryptedPassword)
+  if !allowedPackageIMAPHost(job.Hostname){e=errors.New("Mailbox host no longer approved") }
   var validity,last uint32
   var count int
   if e==nil{
    if !strings.HasPrefix(stored,packageIMAPSecretPrefix){e=errors.New("Mailbox secret format is invalid")}else{
     validity,last,count,e=scanPackageIMAP(deadline,job.Hostname,job.Username,strings.TrimPrefix(stored,packageIMAPSecretPrefix),uint32(job.UIDValidity),uint32(job.LastUID),func(item packageIMAPMessage)error{
-      _,importErr:=s.storePackageMailRaw(deadline,job.OwnerID,string(item.Data))
+      _,importErr:=s.storePackageIMAPMail(deadline,job,string(item.Data))
       return importErr
     })
    }
@@ -154,7 +156,7 @@ func processDuePackageMailboxes(ctx context.Context,db *pgxpool.Pool,master []by
   if validity==0 {validity=uint32(job.UIDValidity)}
   if last==0&&job.UIDValidity==int64(validity){last=uint32(job.LastUID)}
   _,_=db.Exec(ctx,`UPDATE package_mailboxes SET last_scan=now(),last_error=$2,last_imported=$3,
-  uid_validity=$4,last_uid=$5,updated_at=now() WHERE owner_id=$1 AND encrypted_password=$6 AND enabled`,
+  next_scan=CASE WHEN $3>=40 THEN now()+interval '1 minute' ELSE next_scan END,uid_validity=$4,last_uid=$5,updated_at=now() WHERE owner_id=$1 AND encrypted_password=$6 AND enabled`,
    job.OwnerID,detail,count,int64(validity),int64(last),job.EncryptedPassword)
  }
 }

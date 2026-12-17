@@ -35,7 +35,7 @@ func TestPackageEmailRecognizesCarriers(t *testing.T){
 func TestPackageEmailUntrustedAndBounded(t *testing.T){
  _,matches,err:=extractEmailPackages("From: Scam <random@example.com>\nSubject: Test\n\n9999")
  if err!=nil||len(matches)!=0{t.Fatalf("unsupported tracking number must not be imported: %#v / %v",matches,err)}
- _,_,err=extractEmailPackages(strings.Repeat("A",262145))
+ _,_,err=extractEmailPackages(strings.Repeat("A",packageMailMaxMessage+1))
  if err==nil{t.Fatal("oversized message accepted")}
  _,_,err=extractEmailPackages("not a MIME message")
  if err==nil{t.Fatal("invalid MIME message accepted")}

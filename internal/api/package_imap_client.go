@@ -15,7 +15,7 @@ import (
  "time"
 )
 
-const packageIMAPMaxMessage = 262144
+const packageIMAPMaxMessage = packageMailMaxMessage
 const packageIMAPMaxLine = 32768
 const packageIMAPMaxPerPoll = 40
 
@@ -118,14 +118,14 @@ func scanPackageIMAP(ctx context.Context,host,user,secret string,lastValidity,la
  validity,err:=parsePackageIMAPUIDValidity(lines)
  if err!=nil{return 0,lastUID,0,err}
  if validity!=lastValidity{lastUID=0}
- date:=time.Now().UTC().AddDate(0,0,-14).Format("02-Jan-2006")
+ date:=time.Now().UTC().AddDate(0,0,-30).Format("02-Jan-2006")
  lines,_,err=client.command("UID SEARCH SINCE "+date)
  if err!=nil{return validity,lastUID,0,errors.New("IMAP search failed")}
  uids,err:=parsePackageIMAPSearch(lines)
  if err!=nil{return validity,lastUID,0,err}
  // Limit the first scan to recent mail. Incremental sync processes messages in
  // ascending UID order, never advancing a cursor over messages we did not fetch.
- if lastUID==0&&len(uids)>packageIMAPMaxPerPoll{uids=uids[len(uids)-packageIMAPMaxPerPoll:]}
+ // Process oldest first across the bounded lookback, carrying UID between polls.
  count:=0
  for _,uid:=range uids{
   if uid<=lastUID{continue}

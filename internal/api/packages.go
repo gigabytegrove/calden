@@ -31,6 +31,9 @@ type packageRecord struct {
  TrackingNumber string `json:"tracking_number"`
  Status string `json:"status"`
  StatusSource string `json:"status_source"`
+ ProviderError string `json:"provider_error,omitempty"`
+ SenderName string `json:"sender_name,omitempty"`
+ DeliveryWindow string `json:"delivery_window,omitempty"`
  ExpectedDate string `json:"expected_date"`
  DeliveredAt string `json:"delivered_at"`
  Notes string `json:"notes"`
@@ -85,11 +88,12 @@ func (s *server) requirePackages(w http.ResponseWriter,r *http.Request)bool{
 }
 func packageCanWrite(r *http.Request)bool{return currentActor(r).Role!="restricted"&&!currentActor(r).IsChild}
 
-const packageColumns="id,owner_id,shared,label,carrier,tracking_number,status,status_source,COALESCE(expected_date::text,''),COALESCE(delivered_at::text,''),notes,updated_at"
+const packageColumns="id,owner_id,shared,label,carrier,tracking_number,status,status_source,COALESCE(expected_date::text,''),COALESCE(delivered_at::text,''),notes,updated_at,provider_error,sender_name,delivery_window"
 func scanPackage(row interface{Scan(...any)error},actorID uuid.UUID)(packageRecord,error){
  var p packageRecord
- err:=row.Scan(&p.ID,&p.OwnerID,&p.Shared,&p.Label,&p.Carrier,&p.TrackingNumber,&p.Status,&p.StatusSource,&p.ExpectedDate,&p.DeliveredAt,&p.Notes,&p.UpdatedAt)
+ err:=row.Scan(&p.ID,&p.OwnerID,&p.Shared,&p.Label,&p.Carrier,&p.TrackingNumber,&p.Status,&p.StatusSource,&p.ExpectedDate,&p.DeliveredAt,&p.Notes,&p.UpdatedAt,&p.ProviderError,&p.SenderName,&p.DeliveryWindow)
  p.CanEdit=p.OwnerID==actorID
+ if !p.CanEdit{p.ProviderError=""}
  p.TrackingURL=packageTrackingURL(p.Carrier,p.TrackingNumber)
  return p,err
 }
@@ -159,7 +163,7 @@ func (s *server) updatePackage(w http.ResponseWriter,r *http.Request){
  err=tx.QueryRow(r.Context(),"SELECT status FROM package_shipments WHERE id=$1 AND owner_id=$2 AND NOT archived FOR UPDATE",id,currentActor(r).ID).Scan(&oldStatus)
  if errors.Is(err,pgx.ErrNoRows){writeError(w,404,"Package not found");return}
  if err!=nil{writeError(w,500,"Could not update package");return}
- tag,err:=tx.Exec(r.Context(),"UPDATE package_shipments SET shared=$2,label=$3,carrier=$4,tracking_number=$5,status=$6,status_source='manual',expected_date=NULLIF($7,'')::date,notes=$8,delivered_at=CASE WHEN $6='delivered' THEN COALESCE(delivered_at,now()) ELSE NULL END,updated_at=now() WHERE id=$1",id,in.Shared,in.Label,in.Carrier,in.TrackingNumber,in.Status,in.ExpectedDate,in.Notes)
+ tag,err:=tx.Exec(r.Context(),"UPDATE package_shipments SET shared=$2,label=$3,carrier=$4,tracking_number=$5,status=$6,status_source='manual',provider_error='',provider_next_scan=now(),email_observed_at=NULL,delivery_window=CASE WHEN expected_date IS DISTINCT FROM NULLIF($7,'')::date THEN '' ELSE delivery_window END,expected_date=NULLIF($7,'')::date,notes=$8,delivered_at=CASE WHEN $6='delivered' THEN COALESCE(delivered_at,now()) ELSE NULL END,updated_at=now() WHERE id=$1",id,in.Shared,in.Label,in.Carrier,in.TrackingNumber,in.Status,in.ExpectedDate,in.Notes)
  if err!=nil {writeError(w,409,"Unable to save: that tracking number may already exist");return}
  if tag.RowsAffected()!=1{writeError(w,404,"Package not found");return}
  if oldStatus!=in.Status{

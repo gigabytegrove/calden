@@ -53,6 +53,7 @@
       status("#packages-status","");
       render();
       renderCalendar();
+      window.caldenPackageMail?.load();
     }catch(err){
       if(state.me?.id!==owner||state.token!==token)return;
       if(err?.status===403){shipments=[];archivedShipments=[]}
@@ -84,10 +85,10 @@
     }
     host.innerHTML=shown.map(p=>'<article class="package-entry"><div class="package-entry-main">'+
       '<div class="package-entry-icon" aria-hidden="true">📦</div><div class="package-entry-description">'+
-      '<strong>'+esc(p.label)+'</strong><span>'+esc(carriers[p.carrier]||p.carrier)+' · '+esc(p.tracking_number)+'</span>'+
-      '<small>'+esc(p.shared?"Shared with household":"Private")+' · '+esc(p.status_source==="manual"?"Manually maintained":p.status_source==="email"?"Imported from email":"Carrier update")+'</small></div></div>'+
+      '<strong>'+esc(p.label)+'</strong><span>'+esc(carriers[p.carrier]||p.carrier)+' · '+esc(p.tracking_number)+(p.sender_name?' · '+esc(p.sender_name):'')+'</span>'+
+      '<small>'+esc(p.shared?"Shared with household":"Private")+' · '+esc(p.status_source==="manual"?"Manually maintained":p.status_source==="email"?"Email update · unverified":"Carrier update")+'</small>'+(p.provider_error?'<small>'+esc(p.provider_error)+'</small>':'')+'</div></div>'+
       '<div class="package-entry-side"><span class="package-status package-status-'+attr(p.status)+'">'+esc(labelStatus(p.status))+'</span>'+
-      '<span class="package-delivery">'+esc(p.expected_date?safeDate(p.expected_date):"Delivery date unknown")+'</span>'+
+      '<span class="package-delivery">'+esc(p.expected_date?safeDate(p.expected_date):"Delivery date unknown")+(p.delivery_window?' · '+esc(p.delivery_window):'')+'</span>'+
       '<button class="button secondary compact" type="button" data-package-open="'+attr(p.id)+'">'+(p.can_edit?"Open / edit":"View")+'</button></div></article>'
     ).join("");
   }
@@ -220,7 +221,7 @@
       await api("/api/packages/mailbox",{method:"PUT",body:JSON.stringify(fields)});
       form.elements.namedItem("password").value="";
       await loadMailboxSettings();
-      status("#package-mailbox-status","Mailbox saved. Enabled connections are checked shortly and then about every 15 minutes.");
+      status("#package-mailbox-status","Mailbox saved. Enabled connections are checked shortly and then about every 5 minutes.");
     }catch(err){status("#package-mailbox-status",err.message)}
     finally{button.disabled=false}
   }
@@ -257,7 +258,7 @@
     const form=$("#package-email-form"),file=$("#package-email-file").files?.[0];
     let raw=form.elements.namedItem("raw_email").value;
     if(file){
-      if(file.size>262144){status("#package-email-status","Email file exceeds 256 KB.");return}
+      if(file.size>2097152){status("#package-email-status","Email file exceeds 2 MB.");return}
       raw=await file.text();
     }
     if(!raw.trim()){status("#package-email-status","Paste an email or select an .eml file.");return}
@@ -266,7 +267,7 @@
     status("#package-email-status","Extracting tracking numbers…");
     try{
       const result=await api("/api/packages/import-email",{method:"POST",body:JSON.stringify({raw_email:raw})});
-      status("#package-email-status",result.created+" package(s) imported; "+result.skipped+" already tracked. Imported emails are not carrier-verified.");
+      status("#package-email-status",result.created+" imported, "+Number(result.updated||0)+" updated, "+result.skipped+" unchanged, "+Number(result.images||0)+" mail images saved. Email updates are not carrier-verified.");
       await load();
     }catch(err){status("#package-email-status",err.message)}
     finally{button.disabled=false}
