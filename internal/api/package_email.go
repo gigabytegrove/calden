@@ -5,6 +5,7 @@ import (
  "crypto/sha256"
  "encoding/base64"
  "encoding/hex"
+ "encoding/json"
  "errors"
  "html"
  "io"
@@ -29,14 +30,14 @@ var (
 )
 type incomingPackage struct {Carrier,TrackingNumber string}
 func extractEmailPackages(raw string)(string,[]incomingPackage,error){
- if len(raw)>262144{return "",nil,errors.New("Shipping message is too large (256 KB maximum)")}
+ if len(raw)>packageMailMaxMessage{return "",nil,errors.New("Shipping message is too large (2 MB maximum)")}
  msg,err:=mail.ReadMessage(strings.NewReader(raw))
  if err!=nil{return "",nil,errors.New("Paste or forward a complete RFC 822 email, including its headers")}
  header:=new(mime.WordDecoder)
  subject:=msg.Header.Get("Subject")
  if decoded,e:=header.DecodeHeader(subject);e==nil{subject=decoded}
  subject=packageSpaces.ReplaceAllString(strings.TrimSpace(subject)," ")
- if len(subject)>140{subject=subject[:140]}
+ subject=packageSafeLabel(subject)
  if subject==""{subject="Imported delivery notification"}
  body:=readPackageMailBody(msg.Header.Get("Content-Type"),msg.Header.Get("Content-Transfer-Encoding"),msg.Body)
  combined:=subject+"\n"+body
@@ -57,10 +58,19 @@ func extractEmailPackages(raw string)(string,[]incomingPackage,error){
  add("amazon",packageAmazon)
  add("usps",packageUSPS)
  if strings.Contains(lower,"fedex")||strings.Contains(lower,"fed ex"){add("fedex",packageFedEx)}
+ if packageSenderCarrier(msg.Header.Get("From"))=="fedex"{
+  filtered:=matches[:0];for _,m:=range matches{if m.Carrier!="usps"||!packageFedEx.MatchString(m.TrackingNumber){filtered=append(filtered,m)}};matches=filtered
+ }else{
+  filtered:=matches[:0];for _,m:=range matches{if m.Carrier!="fedex"||!seen["usps:"+m.TrackingNumber]{filtered=append(filtered,m)}};matches=filtered
+ }
  if len(matches)>25{matches=matches[:25]}
  return subject,matches,nil
 }
 func readPackageMailBody(contentType,transfer string,body io.Reader)string{
+ return readPackageMailBodyDepth(contentType,transfer,body,0)
+}
+func readPackageMailBodyDepth(contentType,transfer string,body io.Reader,depth int)string{
+ if depth>5{return ""}
  // Reject binary attachments and read only bounded textual MIME parts.
  if strings.HasPrefix(strings.ToLower(contentType),"multipart/"){
   _,params,err:=mime.ParseMediaType(contentType)
@@ -71,7 +81,7 @@ func readPackageMailBody(contentType,transfer string,body io.Reader)string{
    part,e:=mr.NextPart();if e!=nil{break}
    kind:=strings.ToLower(part.Header.Get("Content-Type"))
    if strings.Contains(kind,"attachment")||part.FileName()!=""{part.Close();continue}
-   b:=readPackageMailBody(kind,part.Header.Get("Content-Transfer-Encoding"),io.LimitReader(part,131072))
+   b:=readPackageMailBodyDepth(kind,part.Header.Get("Content-Transfer-Encoding"),io.LimitReader(part,packageMailMaxMessage),depth+1)
    part.Close()
    if strings.HasPrefix(kind,"text/plain"){plain+="\n"+b} else if strings.HasPrefix(kind,"text/html"){markup+="\n"+b}else if strings.HasPrefix(kind,"multipart/"){plain+="\n"+b}
   }
@@ -93,17 +103,17 @@ func readPackageMailBody(contentType,transfer string,body io.Reader)string{
 func (s *server) ingestPackageEmail(w http.ResponseWriter,r *http.Request,owner uuid.UUID,raw string){
  result,err:=s.storePackageMailRaw(r.Context(),owner,raw)
  if err!=nil{
-  if len(raw)>262144{writeError(w,413,"Email exceeds 256 KB");return}
+  if len(raw)>packageMailMaxMessage{writeError(w,413,"Email exceeds 2 MB");return}
   writeError(w,400,"Could not parse or save shipping email");return
  }
- if result.Found==0{writeError(w,422,"No recognizable tracking number found. Add the shipment manually.");return}
- writeJSON(w,200,map[string]any{"created":result.Created,"skipped":result.Skipped})
+ if result.Found==0&&result.Images==0{writeError(w,422,"No enabled carrier tracking number or Informed Delivery preview found.");return}
+ writeJSON(w,200,map[string]any{"created":result.Created,"skipped":result.Skipped,"updated":result.Updated,"images":result.Images})
 }
 func (s *server) importPackageEmail(w http.ResponseWriter,r *http.Request){
  if !s.requirePackages(w,r){return}
  if !packageCanWrite(r){writeError(w,403,"You cannot import packages");return}
  var in struct{RawEmail string `json:"raw_email"`}
- if decode(r,&in)!=nil{writeError(w,400,"Provide a shipping email");return}
+ if json.NewDecoder(http.MaxBytesReader(w,r.Body,packageMailMaxMessage*6+1024)).Decode(&in)!=nil{writeError(w,400,"Provide a shipping email");return}
  s.ingestPackageEmail(w,r,currentActor(r).ID,in.RawEmail)
 }
 
@@ -147,9 +157,9 @@ func (s *server) inboundPackageEmail(w http.ResponseWriter,r *http.Request){
  if e!=nil{writeError(w,401,"Invalid or disabled shipping-email token");return}
  // Raw MIME received from a trusted mail gateway. Do not store original mail,
  // auto-follow URLs, or trust its sender as proof of carrier authenticity.
- r.Body=http.MaxBytesReader(w,r.Body,262144)
+ r.Body=http.MaxBytesReader(w,r.Body,packageMailMaxMessage)
  defer r.Body.Close()
  b,e:=io.ReadAll(r.Body)
- if e!=nil{writeError(w,413,"Email must be 256 KB or smaller");return}
+ if e!=nil{writeError(w,413,"Email must be 2 MB or smaller");return}
  s.ingestPackageEmail(w,r,owner,string(b))
 }

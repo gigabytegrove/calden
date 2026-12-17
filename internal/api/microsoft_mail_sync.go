@@ -51,7 +51,7 @@ func(s *server) processMicrosoftMail(ctx context.Context){
  AND COALESCE((SELECT value='true' FROM app_settings WHERE key='packages_enabled'),false)
  AND EXISTS(SELECT 1 FROM microsoft_mail_config WHERE singleton AND enabled AND generation=$1)
  ORDER BY m.next_scan LIMIT 3 FOR UPDATE OF m SKIP LOCKED
- ) UPDATE microsoft_mail_connections m SET next_scan=now()+interval '15 minutes',scan_token=gen_random_uuid()
+ ) UPDATE microsoft_mail_connections m SET next_scan=now()+interval '5 minutes',scan_token=gen_random_uuid()
  FROM due WHERE m.owner_id=due.owner_id
  RETURNING m.owner_id,m.scan_token,m.sealed_refresh_token,m.sealed_cursor,m.initial_since`,config.Generation)
  if err!=nil{return};jobs:=[]microsoftMailJob{}
@@ -65,7 +65,7 @@ func(s *server) processMicrosoftMail(ctx context.Context){
    if disable{detail="Microsoft authorization expired or was revoked. Reconnect this mailbox."}
    if errors.Is(err,errMicrosoftDeltaExpired){
     // Reinitialize a bounded recent window. Existing tracking IDs deduplicate reimports.
-    _,_=s.db.Exec(ctx,"UPDATE microsoft_mail_connections SET sealed_cursor='',initial_since=now()-interval '7 days',next_scan=now()+interval '1 minute',last_scan=now(),last_error='Microsoft cursor expired; rebuilding recent inbox index' WHERE owner_id=$1 AND scan_token=$2",job.Owner,job.Token);continue
+    _,_=s.db.Exec(ctx,"UPDATE microsoft_mail_connections SET sealed_cursor='',initial_since=now()-interval '30 days',next_scan=now()+interval '1 minute',last_scan=now(),last_error='Microsoft cursor expired; rebuilding recent inbox index' WHERE owner_id=$1 AND scan_token=$2",job.Owner,job.Token);continue
    }
    _,_=s.db.Exec(ctx,"UPDATE microsoft_mail_connections SET last_scan=now(),last_error=$3,enabled=CASE WHEN $4 THEN false ELSE enabled END WHERE owner_id=$1 AND scan_token=$2",job.Owner,job.Token,detail,disable)
   }
@@ -97,7 +97,7 @@ func(s *server) scanMicrosoftMailbox(ctx context.Context,c microsoftConfig,j mic
  imported,skipped:=0,0
  for _,message:=range page.Value{
   if len(message.Removed)>0||message.ID==""||len(message.ID)>1024||(!message.Received.IsZero()&&message.Received.Before(j.Since)){continue}
-  mimeData,err:=microsoftGraphGet(ctx,token.AccessToken,graphBase+"/me/messages/"+url.PathEscape(message.ID)+"/$value",false,262144)
+  mimeData,err:=microsoftGraphGet(ctx,token.AccessToken,graphBase+"/me/messages/"+url.PathEscape(message.ID)+"/$value",false,packageMailMaxMessage)
   if errors.Is(err,errGraphTooLarge)||errors.Is(err,errMicrosoftMessageGone){skipped++;continue}
   if err!=nil{return err}
   // A malformed email must not permanently block the delta page.
@@ -107,7 +107,7 @@ func(s *server) scanMicrosoftMailbox(ctx context.Context,c microsoftConfig,j mic
  sealed,err:=secrets.Seal(master,next);if err!=nil{return err}
  detail:="";if skipped>0{detail="Oversized, unavailable or invalid messages were skipped."}
  tag,err:=s.db.Exec(ctx,`UPDATE microsoft_mail_connections SET sealed_cursor=$3,last_scan=now(),last_error=$4,last_imported=$5,
- next_scan=now()+CASE WHEN $6 THEN interval '1 minute' ELSE interval '15 minutes' END,updated_at=now()
+ next_scan=now()+CASE WHEN $6 THEN interval '1 minute' ELSE interval '5 minutes' END,updated_at=now()
  WHERE owner_id=$1 AND scan_token=$2 AND enabled`,j.Owner,j.Token,sealed,detail,imported,more)
  if err!=nil||tag.RowsAffected()!=1{return errors.New("Mailbox configuration changed")};return nil
 }

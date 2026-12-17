@@ -53,6 +53,7 @@
       status("#packages-status","");
       render();
       renderCalendar();
+      window.caldenPackageMail?.load();
     }catch(err){
       if(state.me?.id!==owner||state.token!==token)return;
       if(err?.status===403){shipments=[];archivedShipments=[]}
@@ -84,10 +85,10 @@
     }
     host.innerHTML=shown.map(p=>'<article class="package-entry"><div class="package-entry-main">'+
       '<div class="package-entry-icon" aria-hidden="true">📦</div><div class="package-entry-description">'+
-      '<strong>'+esc(p.label)+'</strong><span>'+esc(carriers[p.carrier]||p.carrier)+' · '+esc(p.tracking_number)+'</span>'+
-      '<small>'+esc(p.shared?"Shared with household":"Private")+' · '+esc(p.status_source==="manual"?"Manually maintained":p.status_source==="email"?"Imported from email":"Carrier update")+'</small></div></div>'+
+      '<strong>'+esc(p.label)+'</strong><span>'+esc(carriers[p.carrier]||p.carrier)+' · '+esc(p.tracking_number)+(p.sender_name?' · '+esc(p.sender_name):'')+'</span>'+
+      '<small>'+esc(p.shared?"Shared with household":"Private")+' · '+esc(p.status_source==="manual"?"Manually maintained":p.status_source==="email"?"Email update · unverified":"Carrier update")+'</small>'+(p.provider_error?'<small>'+esc(p.provider_error)+'</small>':'')+'</div></div>'+
       '<div class="package-entry-side"><span class="package-status package-status-'+attr(p.status)+'">'+esc(labelStatus(p.status))+'</span>'+
-      '<span class="package-delivery">'+esc(p.expected_date?safeDate(p.expected_date):"Delivery date unknown")+'</span>'+
+      '<span class="package-delivery">'+esc(p.expected_date?safeDate(p.expected_date):"Delivery date unknown")+(p.delivery_window?' · '+esc(p.delivery_window):'')+'</span>'+
       '<button class="button secondary compact" type="button" data-package-open="'+attr(p.id)+'">'+(p.can_edit?"Open / edit":"View")+'</button></div></article>'
     ).join("");
   }
@@ -122,6 +123,36 @@
       ).join("")+'</ol>':'<p class="muted">No status changes yet.</p>';
     }catch(err){host.textContent="Could not load history: "+err.message}
   }
+  let photoGeneration=0;
+  function clearDeliveryPhotos(){
+    photoGeneration++;
+    $("#package-delivery-photo-panel").classList.add("hidden");
+    $("#package-delivery-photo-images").replaceChildren();
+    $("#package-delivery-photo-status").textContent="";
+  }
+  async function deliveryPhotos(p){
+    clearDeliveryPhotos();
+    if(!p||!canWrite())return;
+    const generation=photoGeneration,who=state.me?.id+"|"+state.token;
+    const valid=()=>generation===photoGeneration&&who===(state.me?.id+"|"+state.token)&&enabled()&&$("#package-dialog").open;
+    const path="/api/packages/"+encodeURIComponent(p.id)+"/delivery-photos";
+    const panel=$("#package-delivery-photo-panel"),host=$("#package-delivery-photo-images"),status=$("#package-delivery-photo-status");
+    try{
+      const data=await api(path);
+      if(!valid()||!data.items?.length)return;
+      panel.classList.remove("hidden");status.textContent="Loading images…";
+      for(const [i,item] of data.items.slice(0,10).entries()){
+        const image=await api(path+"/"+encodeURIComponent(item.id));
+        if(!valid())return;
+        if(!/^[A-Za-z0-9+/]+={0,2}$/.test(image.jpeg_base64)||image.jpeg_base64.length>350000)throw Error("Invalid image");
+        const img=document.createElement("img");img.src="data:image/jpeg;base64,"+image.jpeg_base64;img.alt="Delivery email image "+(i+1)+" dated "+item.date;host.append(img);
+      }
+      if(valid())status.textContent="";
+    }catch(err){if(valid()&&!panel.classList.contains("hidden"))status.textContent="Some delivery images could not be loaded."}
+  }
+  $("#package-dialog").addEventListener("close",clearDeliveryPhotos);
+  let photoIdentity=state.me?.id+"|"+state.token;
+  setInterval(()=>{const who=state.me?.id+"|"+state.token;if(who!==photoIdentity||!enabled()){photoIdentity=who;clearDeliveryPhotos()}},1000);
   function openPackage(id=""){
     const p=[...shipments,...archivedShipments].find(item=>item.id===id);
     if(id&&!p)return;
@@ -145,6 +176,7 @@
     $("#package-history-panel").classList.toggle("hidden",!p);
     if(p)historyFor(p.id);
     $("#package-dialog").showModal();
+    deliveryPhotos(p);
     if(writable)formValue(form,"label").focus();
   }
   async function save(event){
@@ -220,7 +252,7 @@
       await api("/api/packages/mailbox",{method:"PUT",body:JSON.stringify(fields)});
       form.elements.namedItem("password").value="";
       await loadMailboxSettings();
-      status("#package-mailbox-status","Mailbox saved. Enabled connections are checked shortly and then about every 15 minutes.");
+      status("#package-mailbox-status","Mailbox saved. Enabled connections are checked shortly and then about every 5 minutes.");
     }catch(err){status("#package-mailbox-status",err.message)}
     finally{button.disabled=false}
   }
@@ -257,7 +289,7 @@
     const form=$("#package-email-form"),file=$("#package-email-file").files?.[0];
     let raw=form.elements.namedItem("raw_email").value;
     if(file){
-      if(file.size>262144){status("#package-email-status","Email file exceeds 256 KB.");return}
+      if(file.size>2097152){status("#package-email-status","Email file exceeds 2 MB.");return}
       raw=await file.text();
     }
     if(!raw.trim()){status("#package-email-status","Paste an email or select an .eml file.");return}
@@ -266,7 +298,7 @@
     status("#package-email-status","Extracting tracking numbers…");
     try{
       const result=await api("/api/packages/import-email",{method:"POST",body:JSON.stringify({raw_email:raw})});
-      status("#package-email-status",result.created+" package(s) imported; "+result.skipped+" already tracked. Imported emails are not carrier-verified.");
+      status("#package-email-status",result.created+" imported, "+Number(result.updated||0)+" updated, "+result.skipped+" unchanged, "+Number(result.images||0)+" mail images saved. Email updates are not carrier-verified.");
       await load();
     }catch(err){status("#package-email-status",err.message)}
     finally{button.disabled=false}

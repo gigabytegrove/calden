@@ -1219,6 +1219,7 @@ function renderNotificationInbox(){
 
   host.innerHTML=state.notifications.length?state.notifications.map(item=>{
     const billReview=item.kind==="bill_review";
+    const packageUpdate=item.kind==="package_update";
     const careReminder=item.kind==="care_due"||item.kind==="care_advance";
     const startValue=(billReview||careReminder)&&item.occurrence_start?item.occurrence_start:item.starts_at;
     // Care occurrence timestamps identify household dates, not clock times.
@@ -1227,18 +1228,18 @@ function renderNotificationInbox(){
     const when=start?(careReminder?"Scheduled "+formatDate(start,{weekday:"short",month:"short",day:"numeric",year:"numeric"}):
       (item.all_day?formatDate(start,{weekday:"short",month:"short",day:"numeric",year:"numeric"}):
         formatDate(start,{weekday:"short",month:"short",day:"numeric",year:"numeric"})+" · "+formatTime(start))):
-      (careReminder?"Schedule date unavailable":"Event date unavailable");
+      (packageUpdate?"":careReminder?"Schedule date unavailable":"Event date unavailable");
     const family=item.kind==="event_family";
     const color=safeColor(item.calendar_color||"#64748b");
     const iconClass=billReview?"bill":family?"family":"assigned";
-    const icon=billReview?"$":family?"F":careReminder?"✓":"Y";
+    const icon=packageUpdate?"📦":billReview?"$":family?"F":careReminder?"✓":"Y";
     const careName={school:"School",maintenance:"Home upkeep",pets:"Pet care"}[item.care_kind]||"Family care";
-    const kicker=careReminder?careName+(item.kind==="care_advance"?" · Coming up":" · Due today"):
+    const kicker=packageUpdate?"Package delivery":careReminder?careName+(item.kind==="care_advance"?" · Coming up":" · Due today"):
       billReview?"Bill follow-up":family?"For everyone":"Assigned to you";
     return `<div class="notification-inbox-entry"><button type="button" class="notification-inbox-row ${item.read_at?"":"unread"}" data-notification-id="${escapeAttr(item.id)}">
       <span class="notification-inbox-icon ${iconClass}">${icon}</span>
       <span class="notification-inbox-main">
-        <span class="notification-inbox-kicker">${escapeHTML(kicker)}${careReminder?"":" · "+escapeHTML(item.calendar_name||"Calendar")}</span>
+        <span class="notification-inbox-kicker">${escapeHTML(kicker)}${careReminder||packageUpdate?"":" · "+escapeHTML(item.calendar_name||"Calendar")}</span>
         <strong>${escapeHTML(item.title)}</strong>
         <small>${escapeHTML(item.message)} ${escapeHTML(when)}</small>
       </span>
@@ -1271,6 +1272,7 @@ function renderNotificationInbox(){
       window.caldenCare?.open(item.care_kind,item.care_subject_id);
       return;
     }
+    if(item.kind==="package_update"){if(state.settings?.packages_enabled)navigate("packages");return;}
     const event=notificationEvent(item);
     if(event)openEventDetails(event);
   }));
@@ -1287,10 +1289,11 @@ async function loadNotifications(announce=true){
       if(item.read_at||previous.has(item.id))return;
       const family=item.kind==="event_family";
       const billReview=item.kind==="bill_review";
-      const careReminder=item.kind==="care_due"||item.kind==="care_advance";
-      const body=careReminder?item.title+" · "+item.message:
+      const packageUpdate=item.kind==="package_update";
+    const careReminder=item.kind==="care_due"||item.kind==="care_advance";
+      const body=packageUpdate?item.message:careReminder?item.title+" · "+item.message:
         billReview?item.message+" "+item.title:(family?"For everyone: ":"Assigned to you: ")+item.title;
-      const title=careReminder?(item.kind==="care_advance"?"Upcoming family reminder":"Family care due today"):
+      const title=packageUpdate?item.title:careReminder?(item.kind==="care_advance"?"Upcoming family reminder":"Family care due today"):
         billReview?"Bill follow-up":family?"New family event":"New event assignment";
       try{new Notification("Calden · "+title,{body,tag:"calden-"+item.id})}catch{}
     });

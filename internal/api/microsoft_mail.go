@@ -152,7 +152,7 @@ func(s *server) microsoftMailCallback(w http.ResponseWriter,r *http.Request){
  tag,err=tx.Exec(r.Context(),`INSERT INTO microsoft_mail_connections(owner_id,sealed_refresh_token)
  SELECT $1,$2 WHERE EXISTS(SELECT 1 FROM users WHERE id=$1 AND active AND NOT is_child AND role!='restricted')
  AND COALESCE((SELECT value='true' FROM app_settings WHERE key='packages_enabled'),false)
- ON CONFLICT(owner_id) DO UPDATE SET sealed_refresh_token=EXCLUDED.sealed_refresh_token,sealed_cursor='',initial_since=now()-interval '7 days',
+ ON CONFLICT(owner_id) DO UPDATE SET sealed_refresh_token=EXCLUDED.sealed_refresh_token,sealed_cursor='',initial_since=now()-interval '30 days',
  enabled=true,next_scan=now(),scan_token=gen_random_uuid(),last_error='',last_scan=NULL,last_imported=0,updated_at=now()`,owner,refresh)
  if err!=nil||tag.RowsAffected()!=1{finish("failed");return}
  if err=tx.Commit(r.Context());err!=nil{finish("failed");return}

@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0d4f95">
-  <meta name="calden-version" content="2.0.5">
+  <meta name="calden-version" content="2.0.6">
   <link rel="icon" type="image/svg+xml" href="/assets/calden-icon.svg">
   
   <title>Calden</title>
-  <link rel="stylesheet" href="/styles.css?v=2.0.5">
-<link rel="stylesheet" href="/calden-v2.css?v=2.0.5">
-<link rel="stylesheet" href="/calden-v2-pages.css?v=2.0.5">
+  <link rel="stylesheet" href="/styles.css?v=2.0.6">
+<link rel="stylesheet" href="/calden-v2.css?v=2.0.6">
+<link rel="stylesheet" href="/calden-v2-pages.css?v=2.0.6">
 </head>
 <body class="bg-slate-50 text-slate-900">
 <div id="auth" class="auth-shell">
@@ -419,11 +419,17 @@
         <div><span class="v2-page-glyph"><svg class="v2-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 10 9-5m-9 5-9-5m9 5v10M7.5 4.5l9 5"/></svg></span><div class="v2-page-title"><h2>Package Tracking</h2><p class="muted">Keep deliveries on your calendar. Packages are private unless you share them.</p></div></div>
         <div class="package-head-actions">
           <button type="button" class="button secondary" id="packages-refresh">Refresh list</button>
-          <button type="button" class="button secondary" id="packages-import-open">Import email</button>
+          <button type="button" class="button secondary" id="packages-import-open">Connect &amp; import</button>
           <button type="button" class="button" id="packages-add">+ Add package</button>
         </div>
       </div>
       <div class="package-totals" id="packages-summary" aria-label="Package totals"></div>
+      <section id="package-mail-preview-panel" class="package-inbound-section hidden" aria-label="USPS Informed Delivery">
+        <div class="package-dialog-head"><div><h3>USPS Informed Delivery</h3><p class="muted">Private images from your daily digest, when included in the email.</p></div><button id="package-mail-clear" type="button" class="button danger compact">Clear previews</button></div>
+        <label>Digest date <select id="package-mail-day"></select></label>
+        <p id="package-mail-preview-status" role="status" class="status-line"></p>
+        <div id="package-mail-images" class="package-mail-images"></div>
+      </section>
       <div class="v2-package-workspace"><aside class="v2-module-rail"><h3>Filter deliveries</h3><div class="package-toolbar">
         <label>Status <select id="packages-filter"><option value="active">Incoming</option><option value="all">All</option><option value="delivered">Delivered</option><option value="archived">My archived packages</option></select></label>
         <label>Search <input id="packages-search" type="search" placeholder="Package, carrier or tracking number"></label>
@@ -817,6 +823,25 @@
             <div class="form-actions"><button class="button" type="submit">Save OAuth configuration</button></div>
           </form><p id="microsoft-config-status" role="status" class="status-line"></p>
         </section>
+        <section class="panel integration-card stack" id="gmail-config-panel">
+          <h3>Gmail</h3><p class="muted">Register a Google Cloud OAuth web application with the Gmail API enabled and gmail.readonly consent. Use the exact HTTPS redirect URI shown below. Members connect their own inboxes; no mail is sent, modified, or marked as read.</p>
+          <form id="gmail-config-form" class="stack">
+            <label>Application (client) ID<input name="client_id" maxlength="512" required></label>
+            <label>Registered redirect URI<input name="redirect_uri" type="url" maxlength="2048" required></label>
+            <label>Client secret<input name="client_secret" type="password" autocomplete="new-password" maxlength="4096" placeholder="Leave blank to retain current secret"></label>
+            <label class="family-inline-check"><input name="enabled" type="checkbox"> Enable Google mailbox connections</label>
+            <div class="form-actions"><button class="button" type="submit">Save OAuth configuration</button></div>
+          </form><p id="gmail-config-status" role="status" class="status-line"></p>
+        </section>
+        <section class="panel integration-card stack" id="package-provider-config-panel">
+          <h3>Ship24 tracking API (optional)</h3><p class="muted">Use your own Ship24 per-shipment plan. Users must opt in before tracking numbers are sent; provider quotas or charges may apply. Email discovery works without this connection.</p>
+          <form id="package-provider-config-form" class="stack">
+            <label>API key<input name="api_key" type="password" autocomplete="new-password" maxlength="2048" placeholder="Leave blank to retain current key"></label>
+            <label class="family-inline-check"><input name="enabled" type="checkbox"> Enable optional Ship24 tracking</label>
+            <div class="form-actions"><button class="button" type="submit">Save tracking configuration</button></div>
+            <p id="package-provider-config-status" role="status" class="status-line"></p>
+          </form>
+        </section>
         <section class="panel integration-card stack" id="ha-config-panel">
           <h3>Home Assistant</h3><p class="muted">Connect your own Home Assistant server and share only selected devices with selected adults. Controls are limited to explicitly authorized lights, switches and fans. Do not share switches connected to safety-critical equipment.</p>
           <form id="ha-config-form" class="stack">
@@ -1028,6 +1053,7 @@
                 <label class="family-inline-check"><input type="checkbox" name="kind" value="bill_review" checked> Bill reminders (where permitted)</label>
                 <label class="family-inline-check"><input type="checkbox" name="kind" value="care_due" checked> School, home upkeep and pet-care reminders due today</label>
                 <label class="family-inline-check"><input type="checkbox" name="kind" value="care_advance" checked> Upcoming school, home upkeep and pet-care reminders</label>
+                <label class="family-inline-check"><input type="checkbox" name="kind" value="package_update" checked> Package delivery updates</label>
               </fieldset>
               <label class="family-inline-check"><input type="checkbox" name="quiet_enabled"> Use quiet hours</label>
               <div class="family-pref-grid" data-quiet-fields>
@@ -1313,6 +1339,7 @@
       <a id="package-track-link" class="button secondary hidden" target="_blank" rel="noopener noreferrer">Track with carrier</a>
       <span class="grow"></span><button type="submit" class="button" id="package-save">Save package</button>
     </div>
+    <section id="package-delivery-photo-panel" class="hidden"><h3>Delivery email images</h3><p class="muted">Private embedded attachments, not verified delivery evidence.</p><p id="package-delivery-photo-status" role="status"></p><div id="package-delivery-photo-images" class="package-mail-images"></div></section>
     <div id="package-history-panel" class="hidden"><h3>Status history</h3><div id="package-history"></div></div>
   </form>
 </dialog>
@@ -1350,9 +1377,25 @@
 <dialog id="package-email-dialog" class="package-dialog" aria-label="Import shipping emails">
   <div class="package-form stack">
     <div class="package-dialog-head"><div><h2>Import shipping emails</h2><p class="muted">No carrier account passwords are required.</p></div><button type="button" class="button secondary compact" data-close-package-email>Close</button></div>
+    <section class="package-inbound-section stack" aria-label="Carrier discovery">
+      <h3>Shipping accounts</h3>
+      <p class="muted">Enable shipping emails in these carrier accounts, then connect the inbox that receives them. No carrier password is needed.</p>
+      <form id="package-discovery-form" class="stack">
+        <label class="family-inline-check"><input name="carrier" type="checkbox" value="ups"> UPS <a href="https://www.ups.com/us/en/track/ups-my-choice" target="_blank" rel="noopener noreferrer">My Choice</a></label>
+        <label class="family-inline-check"><input name="carrier" type="checkbox" value="fedex"> FedEx <a href="https://www.fedex.com/en-us/delivery-manager.html" target="_blank" rel="noopener noreferrer">Delivery Manager</a></label>
+        <label class="family-inline-check"><input name="carrier" type="checkbox" value="usps"> USPS <a href="https://www.usps.com/manage/informed-delivery.htm" target="_blank" rel="noopener noreferrer">Informed Delivery</a></label>
+        <label class="family-inline-check"><input name="carrier" type="checkbox" value="amazon"> Amazon Logistics</label>
+        <label class="family-inline-check"><input name="mail_previews" type="checkbox"> Save private USPS digest images for 30 days</label>
+        <label class="family-inline-check"><input name="provider_tracking" type="checkbox"> Enable optional Ship24 tracking updates (sends tracking numbers and carrier to Ship24)</label>
+        <label class="family-inline-check"><input name="delivery_photos" type="checkbox"> Save private embedded delivery confirmation images for 30 days</label>
+        <label class="family-inline-check"><input name="monita_alerts" type="checkbox"> Send generic package status alerts to the configured Monita channel (other channel members may see these)</label>
+        <button class="button" type="submit">Save discovery settings</button>
+        <p id="package-discovery-status" role="status" class="status-line"></p>
+      </form>
+    </section>
     <form id="package-email-form" class="stack">
       <label>Paste a complete shipping email (including headers)
-        <textarea name="raw_email" rows="7" maxlength="262144" placeholder="From: ...&#10;Subject: Your package shipped&#10;&#10;Tracking: 1Z..."></textarea>
+        <textarea name="raw_email" rows="7" maxlength="2097152" placeholder="From: ...&#10;Subject: Your package shipped&#10;&#10;Tracking: 1Z..."></textarea>
       </label>
       <label>Or import an .eml file <input id="package-email-file" type="file" accept=".eml,message/rfc822,text/plain"></label>
       <button class="button" type="submit">Extract tracking numbers</button>
@@ -1398,26 +1441,34 @@
       <div class="package-form-actions"><button id="microsoft-connect" type="button" class="button">Connect Microsoft mailbox</button><button id="microsoft-toggle" type="button" class="button secondary hidden">Pause scans</button><button id="microsoft-check" type="button" class="button secondary hidden">Check now</button><button id="microsoft-status-refresh" type="button" class="button secondary">Refresh status</button><button id="microsoft-disconnect" type="button" class="button danger hidden">Disconnect</button></div>
       <p id="microsoft-mail-status" role="status" class="status-line" aria-live="polite"></p>
     </section>
+    <section class="package-inbound-section stack" aria-label="Google OAuth mailbox">
+      <h3>Gmail (Google OAuth)</h3><p class="muted">Authorize your inbox using Google sign-in. Calden imports tracking numbers from recent inbox messages without changing your mail. You can disconnect at any time.</p>
+      <div class="package-form-actions"><button id="gmail-connect" type="button" class="button">Connect Gmail mailbox</button><button id="gmail-toggle" type="button" class="button secondary hidden">Pause scans</button><button id="gmail-check" type="button" class="button secondary hidden">Check now</button><button id="gmail-status-refresh" type="button" class="button secondary">Refresh status</button><button id="gmail-disconnect" type="button" class="button danger hidden">Disconnect</button></div>
+      <p id="gmail-mail-status" role="status" class="status-line" aria-live="polite"></p>
+    </section>
   </div>
 </dialog>
 
-<script src="/persistent-session.js?v=2.0.5" defer></script>
-<script src="/app.js?v=2.0.5" defer></script>
-<script src="/packages.js?v=2.0.5-packages" defer></script>
-<script src="/routines.js?v=2.0.5-family-routines" defer></script>
-<script src="/rewards.js?v=2.0.5-family-rewards" defer></script>
-<script src="/children.js?v=2.0.5-family-children" defer></script>
-<script src="/meals.js?v=2.0.5-recipecove-meals" defer></script>
+<script src="/persistent-session.js?v=2.0.6" defer></script>
+<script src="/app.js?v=2.0.6" defer></script>
+<script src="/packages.js?v=2.0.6-packages" defer></script>
+<script src="/routines.js?v=2.0.6-family-routines" defer></script>
+<script src="/rewards.js?v=2.0.6-family-rewards" defer></script>
+<script src="/children.js?v=2.0.6-family-children" defer></script>
+<script src="/meals.js?v=2.0.6-recipecove-meals" defer></script>
 <script src="/recipecove-admin.js?v=1" defer></script>
-<script src="/record-attachments.js?v=2.0.5" defer></script>
-<script src="/personal-export.js?v=2.0.5" defer></script>
-<script src="/calendar-subscriptions.js?v=2.0.5" defer></script>
-<script src="/recipe-shopping.js?v=2.0.5" defer></script>
-<script src="/home-assistant.js?v=2.0.5" defer></script>
-<script src="/microsoft-mail.js?v=2.0.5" defer></script>
-<script src="/family-care.js?v=2.0.5-family-care" defer></script>
-<script src="/family-appearance.js?v=2.0.5-family-appearance" defer></script>
-<script src="/notification-preferences.js?v=2.0.5-user-alerts" defer></script>
-<script src="/calden-v2.js?v=2.0.5" defer></script>
+<script src="/record-attachments.js?v=2.0.6" defer></script>
+<script src="/personal-export.js?v=2.0.6" defer></script>
+<script src="/calendar-subscriptions.js?v=2.0.6" defer></script>
+<script src="/recipe-shopping.js?v=2.0.6" defer></script>
+<script src="/home-assistant.js?v=2.0.6" defer></script>
+<script src="/microsoft-mail.js?v=2.0.6" defer></script>
+<script src="/gmail-mail.js?v=2.0.6" defer></script>
+<script src="/package-mail-previews.js?v=2.0.6-beta.2" defer></script>
+<script src="/package-provider.js?v=2.0.6" defer></script>
+<script src="/family-care.js?v=2.0.6-family-care" defer></script>
+<script src="/family-appearance.js?v=2.0.6-family-appearance" defer></script>
+<script src="/notification-preferences.js?v=2.0.6-user-alerts" defer></script>
+<script src="/calden-v2.js?v=2.0.6" defer></script>
 </body>
 </html>

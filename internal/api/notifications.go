@@ -221,6 +221,7 @@ func (s *server) listNotifications(w http.ResponseWriter, r *http.Request) {
           AND (NOT $4 OR c.id IS NULL OR c.calendar_type<>'bill_pay')
           AND ($5 OR c.id IS NULL)
           AND (NOT $4 OR n.kind<>'bill_review')
+          AND (n.kind<>'package_update' OR COALESCE((SELECT value='true' FROM app_settings WHERE key='packages_enabled'),false))
           AND (n.kind NOT IN ('care_due','care_advance') OR calden_can_view_care_notification(n.care_item_id,n.user_id))
 		ORDER BY n.created_at DESC
 		LIMIT $2`, a.ID, limit,a.Role,a.IsChild,!a.IsChild||childModuleAllowed(a.ChildModules,"calendar"))
@@ -273,7 +274,8 @@ func (s *server) listNotifications(w http.ResponseWriter, r *http.Request) {
        AND (NOT $3 OR c.id IS NULL OR c.calendar_type<>'bill_pay')
        AND ($4 OR c.id IS NULL)
        AND (NOT $3 OR n.kind<>'bill_review')
-       AND (n.kind NOT IN ('care_due','care_advance') OR calden_can_view_care_notification(n.care_item_id,n.user_id))`, a.ID,a.Role,a.IsChild,!a.IsChild||childModuleAllowed(a.ChildModules,"calendar")).Scan(&unread); err != nil {
+       AND (n.kind<>'package_update' OR COALESCE((SELECT value='true' FROM app_settings WHERE key='packages_enabled'),false))
+          AND (n.kind NOT IN ('care_due','care_advance') OR calden_can_view_care_notification(n.care_item_id,n.user_id))`, a.ID,a.Role,a.IsChild,!a.IsChild||childModuleAllowed(a.ChildModules,"calendar")).Scan(&unread); err != nil {
 		writeError(w, 500, "Could not count unread notifications")
 		return
 	}
